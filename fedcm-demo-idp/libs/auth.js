@@ -50,13 +50,10 @@ const IDTOKEN_LIFETIME = 1000 * 60 * 60 * 24; // 24 hours
 const ORIGIN = process.env.IDP1_URL;
 const RP_CLIENT_ID = process.env.RP_URL;
 const RP_ORIGIN = process.env.RP_URL;
-const RP_MULTI_IDP_CLIENT_ID = "https://fedcm-multi-idp-rp.glitch.me";
-const RP_MULTI_IDP_ORIGIN = "https://fedcm-multi-idp-rp.glitch.me/";
 const IDP2_ORIGIN= process.env.IDP2_URL;
 
 const RP_CLIENT_IDS = [
   RP_CLIENT_ID,
-  RP_MULTI_IDP_CLIENT_ID,
   "http://localhost:8080",
   "https://project-sesame-426206.appspot.com",
   "https://identity-demos.dev",
@@ -364,11 +361,8 @@ const isValidOrigin = (originStr) => {
     return (
       origin === new URL(RP_ORIGIN).origin ||
       origin === new URL(IDP2_ORIGIN).origin ||
-      origin === new URL(RP_MULTI_IDP_ORIGIN).origin ||
       origin === new URL("http://localhost:8080").origin ||
-      origin === new URL("https://project-sesame-426206.appspot.com/").origin ||
-      origin ===
-        new URL("https://luminous-accurate-parenthesis.glitch.me/").origin
+      origin === new URL("https://project-sesame-426206.appspot.com/").origin
     );
   } catch (e) {
     return false;

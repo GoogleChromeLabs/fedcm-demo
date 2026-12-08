@@ -72,7 +72,10 @@ export const queryBack = () => {
   let back = "";
   if (queryBack) {
     const backURL = new URL(decodeURIComponent(queryBack));
-    if (backURL.host === "fedcm-demo-rp.glitch.me") {
+    if (
+      backURL.host === "fedcm-demo-rp.dev" ||
+      backURL.host === "fedcm-demo-rp.localhost:8443"
+    ) {
       back = backURL.toString();
     }
   }

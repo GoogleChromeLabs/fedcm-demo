@@ -52,11 +52,7 @@ const CODE_SOURCE = process.env.CODE_SOURCE;
 
 
 app.use((req, res, next) => {
-  if (process.env.PROJECT_DOMAIN) {
-    process.env.HOSTNAME = process.env.IDP1_URL;
-  } else {
-    process.env.HOSTNAME = req.headers.host;
-  }
+  process.env.HOSTNAME = req.headers.host;
   const protocol = /^localhost/.test(process.env.HOSTNAME) ? "http" : "https";
   process.env.ORIGIN = `${protocol}://${process.env.HOSTNAME}`;
   if (
@@ -249,11 +245,14 @@ app.get("/domain-hint-passive", (req, res) => {
 app.get("/iframe", (req, res) => {
   const nonce = Math.floor(Math.random() * 10e10);
   req.session.nonce = nonce;
+  const idp_origin = IDP_ORIGIN;
   const idp2_origin = IDP2_ORIGIN;
 
   res.render("iframe.html", {
     nonce,
+    idp_origin,
     idp2_origin,
+    code_source: CODE_SOURCE,
   });
 });
 
