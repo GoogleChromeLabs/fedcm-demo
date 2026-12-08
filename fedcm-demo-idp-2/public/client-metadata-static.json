@@ -1,11 +1,11 @@
 {
-  "privacy_policy_url": "https://fedcm-demo-idp.glitch.me/privacy_policy.html",
-  "terms_of_service_url": "https://fedcm-demo-idp.glitch.me/terms_of_service.html",
-  "brand_icon_url": "https://cdn.glitch.global/32bb3785-b985-4733-a2b1-2dfc919d2250/shrine.png?v=1721700610752",
+  "privacy_policy_url": "https://fedcm-demo-idp-2.dev/privacy_policy.html",
+  "terms_of_service_url": "https://fedcm-demo-idp-2.dev/terms_of_service.html",
+  "brand_icon_url": "https://fedcm-demo-rp.dev/rp-logo.png",
   "client_matches_top_frame_origin": true,
   "icons": [
       {
-        "url": "https://cdn.glitch.global/32bb3785-b985-4733-a2b1-2dfc919d2250/shrine.png?v=1721700610752",
+        "url": "https://fedcm-demo-rp.dev/rp-logo.png",
         "size": 40
       }
     ]
