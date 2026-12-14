@@ -55,8 +55,8 @@
       }).catch(() => {
         // Render normal sign-in button
         const openIdP = () => {
-          const url = new URL('https://fedcm-demo-idp.glitch.me');
-          url.searchParams.append('back', 'https://fedcm-demo-rp.glitch.me/button');
+          const url = new URL('{{idp_1_origin}}');
+          url.searchParams.append('back', '{{rp_origin}}/button');
           window.parent.location = url.toString();
         }
         const button = html`<md-filled-button @click="${openIdP}">Goto the IdP and Sign in</md-filled-button>`;

@@ -80,11 +80,7 @@ app.use(
 );
 
 app.use((req, res, next) => {
-  if (process.env.PROJECT_DOMAIN) {
-    process.env.HOSTNAME = `${process.env.PROJECT_DOMAIN}.glitch.me`;
-  } else {
-    process.env.HOSTNAME = req.headers.host;
-  }
+  process.env.HOSTNAME = req.headers.host;
   const protocol = /^localhost/.test(process.env.HOSTNAME) ? "http" : "https";
   process.env.ORIGIN = `${protocol}://${process.env.HOSTNAME}`;
   if (
@@ -348,12 +344,11 @@ app.get("/client-metadata-static.json", (req, res) => {
 
   return res.json({
     terms_of_service_url: `${process.env.IDP1_URL}/terms_of_service.html`,
-    brand_icon_url:
-      "https://cdn.glitch.global/32bb3785-b985-4733-a2b1-2dfc919d2250/shrine.png?v=1721700610752",
+    brand_icon_url: `${process.env.RP_URL}/rp-logo.png`,
     client_matches_top_frame_origin: true,
     icons: [
       {
-        url: "https://cdn.glitch.global/32bb3785-b985-4733-a2b1-2dfc919d2250/shrine.png?v=1721700610752",
+        url: `${process.env.RP_URL}/rp-logo.png`,
         size: 40,
       },
     ],
