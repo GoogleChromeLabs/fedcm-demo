@@ -25,7 +25,7 @@ This project is configured to run the three main demos (`fedcm-demo-rp`, `fedcm-
 
 ### Prerequisites
 
-1.  **Node.js and npm**: Ensure you have Node.js (v18+) and npm installed.
+1.  **Node.js and npm**: Ensure you have Node.js (v22.12+ / v24 LTS) and npm installed.
 2.  **Available Ports**: The demo servers require ports `8080`, `8081`, and `8082` to be free. You can check for running processes on these ports with the following commands:
        
         lsof -i :8080 -i :8081 -i :8082

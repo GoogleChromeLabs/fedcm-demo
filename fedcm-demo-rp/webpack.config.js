@@ -46,7 +46,7 @@ module.exports = {
               implementation: require('sass'),
               webpackImporter: false,
               sassOptions: {
-                includePaths: ['./node_modules'],
+                loadPaths: ['./node_modules'],
               },
             },
           },

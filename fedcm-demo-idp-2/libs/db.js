@@ -18,63 +18,63 @@
  * NOTE: This is not an officially supported Google product
  */
 let db;
-(async () => {
-  const { LowSync, JSONFileSync } = await import("lowdb");
-  const fs = require("fs");
+const fs = require("fs");
+const path = require("path");
+const { open } = require("lowdb");
 
-  if (!fs.existsSync("./.data")) {
-    fs.mkdirSync("./.data");
-  }
+const dataDir = path.join(__dirname, "..", ".data");
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
 
-  db = new LowSync(new JSONFileSync(".data/db.json"));
+const seedPath = path.join(dataDir, "db.json");
+const initialData = fs.existsSync(seedPath)
+  ? JSON.parse(fs.readFileSync(seedPath, "utf8"))
+  : { users: [] };
+if (!Array.isArray(initialData.users)) {
+  initialData.users = [];
+}
 
-  db.read();
-  if (!db.data) {
-    db.data = { users: [] };
-    db.write();
-  }
+db = open(path.join(dataDir, "db.jsonl"), initialData);
 
-  if (!db.data.users) {
-    db.data.users = [];
-    db.write();
-  }
-})();
+const clone = (value) => (value ? JSON.parse(JSON.stringify(value)) : undefined);
 
 const getUser = (username) => {
-  db.read();
-  return db.data.users.find((user) => user.username === username);
+  return clone(db.data.users.find((user) => user.username === username));
 };
 
 const getUserById = (id) => {
-  db.read();
-  return db.data.users.find((user) => user.id === id);
+  return clone(db.data.users.find((user) => user.id === id));
 };
 
 const addUser = (user) => {
-  db.read();
-  const _user = getUser(user.username);
-  if (_user) {
-    Object.assign(_user, user);
-  } else {
-    db.data.users.push(user);
-  }
-  db.write();
+  const plainUser = clone(user);
+  db.update((draft) => {
+    const existing = draft.users.find((u) => u.username === plainUser.username);
+    if (existing) {
+      Object.assign(existing, plainUser);
+    } else {
+      draft.users.push(plainUser);
+    }
+  });
 };
 
 const updateCredentials = (username, newCreds) => {
-  const user = getUser(username);
-  if (user) {
-    user.credentials = newCreds;
-    db.write();
-    return true;
-  }
-  return false;
+  let updated = false;
+  db.update((draft) => {
+    const user = draft.users.find((u) => u.username === username);
+    if (user) {
+      user.credentials = clone(newCreds);
+      updated = true;
+    }
+  });
+  return updated;
 };
 
 const resetUsers = () => {
-  db.read();
-  db.data.users = [];
-  db.write();
+  db.update((draft) => {
+    draft.users = [];
+  });
 };
 
 module.exports = {

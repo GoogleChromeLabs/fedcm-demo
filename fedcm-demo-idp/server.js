@@ -239,7 +239,7 @@ app.get("/reauth", (req, res) => {
         string: "Temporarily Unavailable",
       },
     ],
-    status: req.body.status || "signed_in",
+    status: req.body?.status || "signed_in",
     code_source: CODE_SOURCE
   });
 });

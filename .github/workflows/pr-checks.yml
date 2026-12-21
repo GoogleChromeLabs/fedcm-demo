@@ -21,7 +21,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20' # Specify a recent, stable version of Node.js
+          node-version: '24' # Specify a recent, stable version of Node.js
 
       # Step 3: Run the header check script on all relevant files
       # We use `git ls-files` to get a list of all files in the repo
