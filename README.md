@@ -35,30 +35,34 @@ This project is configured to run the three main demos (`fedcm-demo-rp`, `fedcm-
 
 ### 1. Configure Environment Variables
 
-Each demo project needs to know the URLs of the other projects. You must create a `.env` file in each of the three demo directories with the content specified below.
-
-#### In **`fedcm/`**, create a `.env` file:
+Each demo project needs to know the URLs and local ports of the other projects. Create a `.env` file in the repository root with the following contents:
 
 ```
-    IDP1_URL=https://fedcm-demo-idp.localhost:8443
-    IDP2_URL=https://fedcm-demo-idp-2.localhost:8443
-    RP_URL=https://fedcm-demo-rp.localhost:8443
-    PROVIDER_URLS=["https://fedcm-demo-idp.localhost:8443", "https://fedcm-demo-idp-2.localhost:8443"]
+IDP1_URL=https://fedcm-demo-idp.localhost:8443
+IDP2_URL=https://fedcm-demo-idp-2.localhost:8443
+RP_URL=https://fedcm-demo-rp.localhost:8443
+PROVIDER_URLS=["https://fedcm-demo-idp.localhost:8443", "https://fedcm-demo-idp-2.localhost:8443"]
+IDP1_PORT=8081
+IDP2_PORT=8082
+CODE_SOURCE=https://github.com/GoogleChromeLabs/fedcm-demo
 ```
 
-### 2. Install and Run the Environment
+### 2. Install, Build, and Run the Environment
 
-Navigate to this `fedcm/` directory and run the following commands:
+From the repository root, run:
 
 ```bash
 # Install root dependencies and dependencies for all sub-projects
 npm install
-```
 
-```bash
+# Build frontend assets (dist/) for all three demo projects
+npm run build
+
 # Start all demo projects and the Caddy proxy
 npm start
 ```
+
+> **Note:** On first run, Caddy creates a local root CA to serve HTTPS on `:8443`. To avoid browser certificate warnings, run `sudo ./node_modules/.bin/caddy trust` once in a second terminal while `npm start` is running so Caddy installs its local root CA into your system trust store.
 
 #### What `npm start` Does
 
