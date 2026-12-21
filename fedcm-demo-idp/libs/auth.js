@@ -21,7 +21,6 @@ require("dotenv").config();
 const express = require("express");
 const router = express.Router();
 const crypto = require("crypto");
-const fido2 = require("@simplewebauthn/server");
 const { apiSessionCheck } = require("./common");
 const base64url = require("base64url");
 const md5 = require("blueimp-md5");

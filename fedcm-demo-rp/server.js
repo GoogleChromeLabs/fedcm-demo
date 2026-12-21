@@ -299,7 +299,7 @@ app.get("/menu", (req, res) => {
   });
 });
 
-const port = 8080;
-const listener = app.listen(port || process.env.PORT, () => {
+const port = process.env.RP_PORT || process.env.PORT || 8080;
+const listener = app.listen(port, () => {
   console.log("Your app is listening on port " + listener.address().port);
 });
