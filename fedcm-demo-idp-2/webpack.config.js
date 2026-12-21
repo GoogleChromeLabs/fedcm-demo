@@ -18,6 +18,8 @@
  * NOTE: This is not an officially supported Google product
  */
 
+const MiniCssExtractPlugin = require('mini-css-extract-plugin');
+
 module.exports = {
   entry: {
     'components-bundle': './public/components.js',
@@ -27,19 +29,18 @@ module.exports = {
   output: {
     filename: '[name].js',
   },
+  plugins: [
+    new MiniCssExtractPlugin({
+      filename: 'bundle.css',
+    }),
+  ],
   module: {
     rules: [
       {
         test: /\.scss$/,
         use: [
-          {
-            loader: 'file-loader',
-            options: {
-              name: 'bundle.css',
-            },
-          },
-          { loader: 'extract-loader' },
-          { loader: 'css-loader' },
+          MiniCssExtractPlugin.loader,
+          'css-loader',
           {
             loader: 'sass-loader',
             options: {
@@ -51,11 +52,6 @@ module.exports = {
             },
           },
         ],
-      },
-      {
-        test: /components\.js$/,
-        loader: 'babel-loader',
-        options: { presets: ['env'] },
       },
     ],
   },
