@@ -92,7 +92,7 @@ With the environment running, you can now test the FedCM flow:
 With the environment running, you can now test the FedCM flow:
    * [https://fedcm-demo-rp.dev](https://fedcm-demo-rp.dev)
    * [https://fedcm-demo-idp.dev](https://fedcm-demo-idp.dev)
-   * [https://fedcm-demo-idp-2.dev](https://fedcm-demo-idp.dev)
+   * [https://fedcm-demo-idp-2.dev](https://fedcm-demo-idp-2.dev)
 
 
 ## FedCM Feature Demos
@@ -108,4 +108,4 @@ This project demonstrates various features of the **Federated Credential Managem
 | **Domain Hint in Passive Mode** | [`https://fedcm-demo-rp.localhost:8443/domain-hint-passive`](https://fedcm-demo-rp.localhost:8443/domain-hint-passive) | [Using `domain_hint`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#domain-hint) |
 | **Custom Fields**  | [`https://fedcm-demo-rp.localhost:8443/alternative-fields`](https://fedcm-demo-rp.localhost:8443/alternative-fields) | [IdP Sign-in Endpoint](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#fields) |
 | **FedCM in iframe**  | [`https://fedcm-demo-rp.localhost:8443/iframe`](https://fedcm-demo-rp.localhost:8443/iframe) | [Call FedCM from cross-origin iframe](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#call_fedcm_from_within_a_cross-origin_iframe) |
-| **JSON response in ID assertion endpoint**  | [`https://fedcm-demo-rp.dev/json-response`](https://fedcm-demo-rp.dev/iframe) | [ID assertion endpoint](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider#id-assertion-endpoint) |
+| **JSON response in ID assertion endpoint**  | [`https://fedcm-demo-rp.dev/json-response`](https://fedcm-demo-rp.dev/json-response) | [ID assertion endpoint](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider#id-assertion-endpoint) |

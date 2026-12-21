@@ -23,8 +23,8 @@
   <link
           id="favicon"
           rel="icon"
-          href="https://cdn.glitch.me/94838ffe-241b-4a67-a9e0-290bfe34c351%2Fbank.png?v=1639111444422"
-          type="image/x-icon"
+          href="/rp-logo.png"
+          type="image/png"
   />
   <meta charset="utf-8" />
   <meta http-equiv="X-UA-Compatible" content="IE=edge" />
@@ -60,6 +60,11 @@
   </p>
   <div id="profile" class="center"></div>
   <div id="login" class="center">
+    {{#if multi_idp}}
+    <p class="instructions">
+      You can sign in using <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP1</a> or <a href="{{idp2_origin}}" target="_blank" rel="noopener noreferrer">IdP2</a> on this RP.
+    </p>
+    {{/if}}
     <p class="instructions">
       If you don't see a sign-in dialog on top right corner, you need to
       sign-in on the IdP first by pressing the button below.
@@ -137,7 +142,7 @@
           target="_blank">here</a>.
           </p>
           <p class="instructions">
-          Both of the methods <code>signOut()</code> and <code>disconnect()<code> are defined in the IdP's <a href="https://fedcm-demo-idp.glitch.me/fedcm.js" target="_blank">config file</a>. The methods can also be implemented by the RP.
+          Both of the methods <code>signOut()</code> and <code>disconnect()</code> are defined in the IdP's <a href="{{idp_origin}}/fedcm.js" target="_blank">config file</a>. The methods can also be implemented by the RP.
           </p>
           `,
             $("#profile")

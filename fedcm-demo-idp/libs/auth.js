@@ -50,13 +50,10 @@ const IDTOKEN_LIFETIME = 1000 * 60 * 60 * 24; // 24 hours
 const ORIGIN = process.env.IDP1_URL;
 const RP_CLIENT_ID = process.env.RP_URL;
 const RP_ORIGIN = process.env.RP_URL;
-const RP_MULTI_IDP_CLIENT_ID = "https://fedcm-multi-idp-rp.glitch.me";
-const RP_MULTI_IDP_ORIGIN = "https://fedcm-multi-idp-rp.glitch.me/";
 const IDP2_ORIGIN= process.env.IDP2_URL;
 
 const RP_CLIENT_IDS = [
   RP_CLIENT_ID,
-  RP_MULTI_IDP_CLIENT_ID,
   "http://localhost:8080",
   "https://project-sesame-426206.appspot.com",
   "https://identity-demos.dev",
@@ -349,8 +346,8 @@ router.get("/metadata", (req, res) => {
     icons: [
       {
         // Logo icons can be configured depending on the RP (on the client_id)
-        url: "https://cdn.glitch.global/1156bf10-8b7b-4c1a-91ec-6d46c61eae85/pets_40dp_CEA8BC_FILL0_wght400_GRAD0_opsz40.png?v=1721774712421",
-        size: 40,
+        url: `${RP_ORIGIN}/rp-logo.png`,
+        size: 256,
       },
     ],
   });
@@ -364,11 +361,8 @@ const isValidOrigin = (originStr) => {
     return (
       origin === new URL(RP_ORIGIN).origin ||
       origin === new URL(IDP2_ORIGIN).origin ||
-      origin === new URL(RP_MULTI_IDP_ORIGIN).origin ||
       origin === new URL("http://localhost:8080").origin ||
-      origin === new URL("https://project-sesame-426206.appspot.com/").origin ||
-      origin ===
-        new URL("https://luminous-accurate-parenthesis.glitch.me/").origin
+      origin === new URL("https://project-sesame-426206.appspot.com/").origin
     );
   } catch (e) {
     return false;
@@ -376,11 +370,12 @@ const isValidOrigin = (originStr) => {
 };
 
 router.post("/token", csrfCheck, apiSessionCheck, (req, res) => {
+  console.log("auth/token")
 
   const { client_id, nonce } = req.body;
   let user = res.locals.user;
-
-  if (user.status === "") {
+  
+  if (user.status === "signed_in") {
     const token = jwt.sign(
       {
         iss: process.env.ORIGIN,
@@ -398,7 +393,6 @@ router.post("/token", csrfCheck, apiSessionCheck, (req, res) => {
       "xxxxx"
     );
 
-    // console.log(`/token returns "token": "${token}"`);
     return res.json({ token });
   } else {
     let error_code = 401;
@@ -412,7 +406,8 @@ router.post("/token", csrfCheck, apiSessionCheck, (req, res) => {
       default:
         error_code = 401;
     }
-    return res.status(error_code);
+    // return res.status(error_code);
+    return res.status(error_code).json({ error: user.status });
   }
 });
 
@@ -495,9 +490,8 @@ router.post("/idtokens", csrfCheck, apiSessionCheck, (req, res) => {
     }
 
     if (scope) {
-      // console.log("/idtokens returns `continue_on`");
       return res.json({
-        continue_on: `/authorization?client_id=${client_id}&scope=${scope}&nonce=${params.nonce}`,
+        continue_on: `/authorization?client_id=${client_id}&scope=${scope}&nonce=${nonce}`,
       });
     }
 
@@ -676,6 +670,22 @@ router.post("/disconnect", csrfCheck, apiSessionCheck, (req, res) => {
   } else {
     return res.status(400).json({ error: "Invalid request." });
   }
+});
+
+let latestMetricsPayload = null;
+
+router.get("/metrics/latest", (req, res) => {
+  res.header("Access-Control-Allow-Origin", "*");
+  return res.json(latestMetricsPayload || { status: "ok" });
+});
+
+router.post(["/metrics", "/metrics.php"], (req, res) => {
+  console.log("--> Received FedCM metrics report (/auth/metrics):");
+  console.log("Origin:", req.headers.origin);
+  console.log("Sec-Fetch-Dest:", req.headers["sec-fetch-dest"]);
+  console.log("Body:", JSON.stringify(req.body, null, 2));
+  latestMetricsPayload = req.body || { status: "ok" };
+  return res.status(200).json({ status: "ok" });
 });
 
 module.exports = router;

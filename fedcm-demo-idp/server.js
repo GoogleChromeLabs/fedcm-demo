@@ -30,6 +30,11 @@ const app = express();
 const isDevelopmentEnvironment = process.env.DEV_ENV;
 const CODE_SOURCE = process.env.CODE_SOURCE;
 
+const IDP_BRAND_ICON = {
+  url: `${process.env.IDP1_URL}/idp-logo.png`,
+  size: 351,
+};
+
 app.set("view engine", "html");
 
 hbs.registerHelper("isEqual", (value1, value2, options) => {
@@ -51,6 +56,7 @@ app.set("views", [
 app.set("view engine", "html");
 // app.set("views", path.join(__dirname, "views"));
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 app.use(
   express.static(path.join(__dirname, "public"), {
     setHeaders: (res) => {
@@ -79,11 +85,7 @@ app.use(
 );
 
 app.use((req, res, next) => {
-  if (process.env.PROJECT_DOMAIN) {
-    process.env.HOSTNAME = `${process.env.PROJECT_DOMAIN}.glitch.me`;
-  } else {
-    process.env.HOSTNAME = req.headers.host;
-  }
+  process.env.HOSTNAME = req.headers.host;
   const protocol = /^localhost/.test(process.env.HOSTNAME) ? "http" : "https";
   process.env.ORIGIN = `${protocol}://${process.env.HOSTNAME}`;
   if (
@@ -248,6 +250,9 @@ app.get("/.well-known/web-identity", (req, res) => {
     // provider_urls: [`${process.env.IDP1_URL}/fedcm.json`, `${process.env.IDP1_URL}/fedcm-json-response.json`],
     accounts_endpoint: "/auth/accounts",
     login_url: "/",
+    privacy_policy_url: `${process.env.IDP1_URL}/privacy_policy.html`,
+    terms_of_service_url: `${process.env.IDP1_URL}/terms_of_service.html`,
+    account_management_url: `${process.env.IDP1_URL}/home`,
   });
 });
 
@@ -271,12 +276,7 @@ app.get("/fedcm.json", (req, res) => {
     branding: {
       background_color: "#6200ee",
       color: "#ffffff",
-      icons: [
-        {
-          url: "https://cdn.glitch.global/4673feef-8c3a-4ea6-91b5-aad78b1d7251/idp-logo-512.png?v=1713514252268",
-          size: 512,
-        },
-      ],
+      icons: [IDP_BRAND_ICON],
     },
   });
 });
@@ -293,14 +293,43 @@ app.get("/fedcm-json-response.json", (req, res) => {
     branding: {
       background_color: "#6200ee",
       color: "#ffffff",
-      icons: [
-        {
-          url: "https://cdn.glitch.global/4673feef-8c3a-4ea6-91b5-aad78b1d7251/idp-logo-512.png?v=1713514252268",
-          size: 512,
-        },
-      ],
+      icons: [IDP_BRAND_ICON],
     },
   });
+});
+
+// FedCM config file containing metrics_endpoint
+app.get("/fedcm-response-metric.json", (req, res) => {
+  console.log("loading /fedcm-response-metric.json...");
+  return res.json({
+    accounts_endpoint: "/auth/accounts",
+    client_metadata_endpoint: "/auth/metadata",
+    id_assertion_endpoint: "/auth/idtokens",
+    disconnect_endpoint: "/auth/disconnect",
+    metrics_endpoint: "/auth/metrics",
+    login_url: "/",
+    modes: {
+      active: {
+        supports_use_other_account: true,
+      },
+    },
+    branding: {
+      background_color: "#6200ee",
+      color: "#ffffff",
+      icons: [IDP_BRAND_ICON],
+    },
+  });
+});
+
+app.post(["/metrics", "/metrics.php"], (req, res) => {
+  res.header("Access-Control-Allow-Origin", req.headers.origin || "*");
+  res.header("Access-Control-Allow-Credentials", "true");
+  res.header("Access-Control-Allow-Headers", "Content-Type, Sec-Fetch-Dest");
+  console.log("--> Received FedCM metrics report (top-level):");
+  console.log("Origin:", req.headers.origin);
+  console.log("Sec-Fetch-Dest:", req.headers["sec-fetch-dest"]);
+  console.log("Body:", JSON.stringify(req.body, null, 2));
+  return res.status(200).json({ status: "ok" });
 });
 
 app.get("/fedcm.js", (req, res) => {
@@ -327,12 +356,11 @@ app.get("/client-metadata-static.json", (req, res) => {
 
   return res.json({
     terms_of_service_url: `${process.env.IDP1_URL}/terms_of_service.html`,
-    brand_icon_url:
-      "https://cdn.glitch.global/32bb3785-b985-4733-a2b1-2dfc919d2250/shrine.png?v=1721700610752",
+    brand_icon_url: `${process.env.RP_URL}/rp-logo.png`,
     client_matches_top_frame_origin: true,
     icons: [
       {
-        url: "https://cdn.glitch.global/32bb3785-b985-4733-a2b1-2dfc919d2250/shrine.png?v=1721700610752",
+        url: `${process.env.RP_URL}/rp-logo.png`,
         size: 40,
       },
     ],

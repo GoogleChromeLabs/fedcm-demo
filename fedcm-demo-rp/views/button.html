@@ -20,7 +20,7 @@
 <head>
   <title>FedCM RP Demo</title>
   <meta name="description" content="FedCM RP Demo">
-  <link id="favicon" rel="icon" href="https://cdn.glitch.me/94838ffe-241b-4a67-a9e0-290bfe34c351%2Fbank.png?v=1639111444422" type="image/x-icon">
+  <link id="favicon" rel="icon" href="/rp-logo.png" type="image/png">
   <meta charset="utf-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -60,17 +60,7 @@
 </main>
 <script type="module">
       import { $, toast, loading, _fetch } from './client.js';
-      // import { IdentityProvider } from 'https://fedcm-demo-idp.glitch.me/fedcm.js';
       import { html, render } from 'https://unpkg.com/lit-html@2.2.0/lit-html.js?module';
-
-      // $('#code').addEventListener('click', e => {
-      //   location.href = 'https://glitch.com/edit/#!/fedcm-demo-rp';
-      // });
-
-      // const idp = new IdentityProvider({
-      //   configURL: 'https://fedcm-demo-idp.glitch.me/fedcm.json',
-      //   clientId: 'https://fedcm-demo-rp.glitch.me'
-      // });
 
       const IDP_ORIGIN_FROM_META = document.querySelector(
         'meta[name="fedcm_demo_idp_origin"]'
@@ -107,7 +97,7 @@
           toast('You are signed out. Redirecting in 3.0 sec.');
           setTimeout(() => {
             idp.signOut();
-            location.href = '/signout';
+            location.href = `/signout?back=${encodeURIComponent(location.pathname)}`;
           }, 3000);
         } catch (e) {
           loading.stop();

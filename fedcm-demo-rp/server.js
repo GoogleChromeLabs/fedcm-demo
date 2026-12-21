@@ -52,11 +52,7 @@ const CODE_SOURCE = process.env.CODE_SOURCE;
 
 
 app.use((req, res, next) => {
-  if (process.env.PROJECT_DOMAIN) {
-    process.env.HOSTNAME = process.env.IDP1_URL;
-  } else {
-    process.env.HOSTNAME = req.headers.host;
-  }
+  process.env.HOSTNAME = req.headers.host;
   const protocol = /^localhost/.test(process.env.HOSTNAME) ? "http" : "https";
   process.env.ORIGIN = `${protocol}://${process.env.HOSTNAME}`;
   if (
@@ -113,7 +109,8 @@ app.post("/verify", csrfCheck, (req, res) => {
 
 app.get("/signout", (req, res) => {
   req.session.destroy();
-  res.redirect(307, "/");
+  const back = req.query.back || req.query.redirect || "/";
+  res.redirect(307, back);
 });
 
 app.get("/home", sessionCheck, (req, res) => {
@@ -141,6 +138,19 @@ app.get("/", (req, res) => {
     });
 });
 
+app.get("/metrics", (req, res) => {
+  const nonce = Math.floor(Math.random() * 10e10);
+  req.session.nonce = nonce;
+  const client_id = CLIENT_ID;
+  const idp_origin = IDP_ORIGIN;
+  res.render("metrics.html", {
+    nonce,
+    client_id,
+    idp_origin,
+    code_source: CODE_SOURCE,
+  });
+});
+
 app.get("/multi-idp", (req, res) => {
   const nonce = Math.floor(Math.random() * 10e10);
   req.session.nonce = nonce;
@@ -153,6 +163,21 @@ app.get("/multi-idp", (req, res) => {
     idp_origin,
     idp2_origin,
     multi_idp: true,
+    code_source: CODE_SOURCE,
+  });
+});
+
+app.get("/multi-idp-active", (req, res) => {
+  const nonce = Math.floor(Math.random() * 10e10);
+  req.session.nonce = nonce;
+  const client_id = CLIENT_ID;
+  const idp_origin = IDP_ORIGIN;
+  const idp2_origin = IDP2_ORIGIN;
+  res.render("multi-idp-active.html", {
+    nonce,
+    client_id,
+    idp_origin,
+    idp2_origin,
     code_source: CODE_SOURCE,
   });
 });
@@ -220,11 +245,14 @@ app.get("/domain-hint-passive", (req, res) => {
 app.get("/iframe", (req, res) => {
   const nonce = Math.floor(Math.random() * 10e10);
   req.session.nonce = nonce;
+  const idp_origin = IDP_ORIGIN;
   const idp2_origin = IDP2_ORIGIN;
 
   res.render("iframe.html", {
     nonce,
+    idp_origin,
     idp2_origin,
+    code_source: CODE_SOURCE,
   });
 });
 
@@ -243,6 +271,19 @@ app.get("/json-response", (req, res) => {
   const client_id = CLIENT_ID;
   const idp_origin = IDP_ORIGIN;
   res.render("json-response.html", 
+    { nonce,
+      client_id,
+      idp_origin,
+      code_source: CODE_SOURCE,
+    });
+});
+
+app.get("/fedcm-from-autofill", (req, res) => {
+  const nonce = Math.floor(Math.random() * 10e10);
+  req.session.nonce = nonce;
+  const client_id = CLIENT_ID;
+  const idp_origin = IDP_ORIGIN;
+  res.render("fedcm-from-autofill.html", 
     { nonce,
       client_id,
       idp_origin,
