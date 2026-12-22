@@ -336,7 +336,7 @@ app.get("/fedcm.js", (req, res) => {
   res.setHeader("Content-Type", "application/javascript");
   res.set("Access-Control-Allow-Origin", "*");
   res.set("Set-cookie", "test");
-  return res.sendFile(path.join(__dirname, "public", "fedcm.js"), {
+  return res.render(path.join(__dirname, "public", "fedcm.js.hbs"), {
     idp_origin: process.env.IDP1_URL,
   });
 });
@@ -345,7 +345,7 @@ app.get("/client.js", (req, res) => {
   res.setHeader("Content-Type", "application/javascript");
   res.set("Access-Control-Allow-Origin", "*");
   res.set("Set-cookie", "test");
-  return res.sendFile(path.join(__dirname, "public", "client.js"), {
+  return res.render(path.join(__dirname, "public", "client.js.hbs"), {
     idp_origin: process.env.IDP1_URL,
     rp_origin: process.env.RP_URL,
   });
