@@ -10,7 +10,7 @@ on:
 permissions: {}
 
 jobs:
-  # This job will run our validation scripts
+  # This job will run our validation scripts, ESLint, and API integration tests
   lint-and-validate:
     runs-on: ubuntu-latest # Use the latest standard Linux runner
     permissions:
@@ -27,14 +27,27 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24' # Specify a recent, stable version of Node.js
+          node-version: '24'
 
       # Step 3: Run the header check script on all relevant files
-      # We use `git ls-files` to get a list of all files in the repo
-      # and pipe it to our script.
       - name: Check for License and Disclaimer Headers
-        run: git ls-files | xargs node lint-scripts/check-headers.js
+        run: npm run lint:headers
 
       # Step 4: Run the script to check for required files in demo directories
       - name: Check for Required Files (README, LICENSE, etc.)
-        run: node lint-scripts/check-required-files.js
+        run: npm run lint:files
+
+      # Step 5: Install root and service dependencies without running lifecycle scripts
+      - name: Install Dependencies
+        run: |
+          npm ci --ignore-scripts
+          npm --prefix ./fedcm-demo-rp ci --ignore-scripts
+          npm --prefix ./fedcm-demo-idp ci --ignore-scripts
+
+      # Step 6: Run ESLint across services, lint scripts, and tests
+      - name: Lint JavaScript with ESLint
+        run: npm run lint
+
+      # Step 7: Run fast Node.js API and security integration tests
+      - name: Run API & Security Integration Tests
+        run: npm run test:api
