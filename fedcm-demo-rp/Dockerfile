@@ -17,7 +17,7 @@
 # ---- Stage 1: The Builder ----
 # This stage installs all dependencies (including devDependencies)
 # and runs the webpack build to create the /dist folder.
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 # Set the working directory inside the container
 WORKDIR /app
@@ -40,7 +40,7 @@ RUN npm run build
 # ---- Stage 2: The Runner ----
 # This is the final, lean production image that will be deployed.
 # It starts fresh and only copies the necessary files.
-FROM node:20-alpine
+FROM node:24-alpine
 
 WORKDIR /app
 

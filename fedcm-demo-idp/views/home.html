@@ -78,14 +78,14 @@
             label="First Name"
             class="buttons"
             name="given_name"
-            pattern="[0-9a-zA-Z-_]{0,12}"
+            pattern="[0-9a-zA-Z_\-]{0,12}"
             value="{{given_name}}"
             {{#if demo_account}}disabled{{/if}}
             required>
           </md-outlined-text-field>
           <md-outlined-text-field
             label="Last Name"
-            pattern="[0-9a-zA-Z-_]{0,12}"
+            pattern="[0-9a-zA-Z_\-]{0,12}"
             class="buttons"
             name="family_name"
             value="{{family_name}}"

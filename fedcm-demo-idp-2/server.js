@@ -269,7 +269,7 @@ app.get("/reauth", (req, res) => {
         string: "Temporarily Unavailable",
       },
     ],
-    status: req.body.status || "signed_in",
+    status: req.body?.status || "signed_in",
     code_source: CODE_SOURCE
   });
 });
@@ -333,8 +333,8 @@ app.get("/client.js", (req, res) => {
   res.setHeader("Content-Type", "application/javascript");
   res.set("Access-Control-Allow-Origin", "*");
   res.set("Set-cookie", "test");
-  return res.sendFile(path.join(__dirname, "public", "client.js"), {
-    idp_origin: process.env.IDP1_URL,
+  return res.render(path.join(__dirname, "public", "client.js.hbs"), {
+    idp_origin: process.env.IDP2_URL,
     rp_origin: process.env.RP_URL,
   });
 });
