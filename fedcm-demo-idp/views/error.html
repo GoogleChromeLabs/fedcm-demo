@@ -1,5 +1,5 @@
 <!--
- Copyright 2019 Google LLC
+ Copyright 2026 Google LLC
 
  Licensed under the Apache License, Version 2.0 (the "License");
  you may not use this file except in compliance with the License.
@@ -13,6 +13,14 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 
-  NOTE: This is not an officially supported Google product
+ NOTE: This is not an officially supported Google product
 -->
-Error details comes here.
+<section class="error-card">
+  <h2>{{errorTitle}}</h2>
+  <p>{{errorDescription}}</p>
+  <p class="instructions">Error type: <code>{{errorType}}</code></p>
+  <div class="actions">
+    <a class="btn btn-primary" href="/home">Account Settings</a>
+    <a class="btn btn-text" href="/">Sign in</a>
+  </div>
+</section>
