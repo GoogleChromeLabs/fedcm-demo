@@ -18,9 +18,15 @@
 <section class="error-card">
   <h2>{{errorTitle}}</h2>
   <p>{{errorDescription}}</p>
-  <p class="instructions">Error type: <code>{{errorType}}</code></p>
+  {{#if errorGuidance}}
+  <p class="instructions">{{errorGuidance}}</p>
+  {{/if}}
+  <p class="instructions">Error code: <code>{{errorType}}</code></p>
   <div class="actions">
     <a class="btn btn-primary" href="/home">Account Settings</a>
+    {{#if rpUrl}}
+    <a class="btn btn-secondary" href="{{rpUrl}}">Back to RP</a>
+    {{/if}}
     <a class="btn btn-text" href="/">Sign in</a>
   </div>
 </section>

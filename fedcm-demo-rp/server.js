@@ -34,6 +34,27 @@ const {
 const NONCE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const SESSION_MAX_AGE_MS = 60 * 60 * 1000; // 1 hour
 const DEFAULT_CODE_SOURCE = "https://github.com/GoogleChromeLabs/fedcm-demo";
+const ALLOWED_DISCLOSURE_FIELDS = new Set([
+  "name",
+  "email",
+  "picture",
+  "username",
+  "tel",
+]);
+
+function sanitizeDisclosureShownFor(raw) {
+  const candidates = Array.isArray(raw)
+    ? raw.flatMap((entry) =>
+        typeof entry === "string" ? entry.split(",") : []
+      )
+    : typeof raw === "string"
+      ? raw.split(",")
+      : [];
+  const allowed = candidates
+    .map((field) => field.trim())
+    .filter((field) => ALLOWED_DISCLOSURE_FIELDS.has(field));
+  return [...new Set(allowed)].slice(0, ALLOWED_DISCLOSURE_FIELDS.size);
+}
 
 function normalizeOrigin(raw, envName) {
   if (!raw || typeof raw !== "string") return "";
@@ -264,7 +285,7 @@ function createApp(options = {}) {
       req.session.name = user.name;
       req.session.picture = user.picture;
 
-      return res.status(200).json({
+      const responseBody = {
         user_id: user.user_id,
         sub: user.sub,
         iss: user.iss,
@@ -272,7 +293,21 @@ function createApp(options = {}) {
         email: user.email,
         name: user.name,
         picture: user.picture,
-      });
+      };
+      if (
+        payload.fedcm_meta &&
+        typeof payload.fedcm_meta === "object" &&
+        !Array.isArray(payload.fedcm_meta)
+      ) {
+        responseBody.fedcm_meta = {
+          is_auto_selected: Boolean(payload.fedcm_meta.is_auto_selected),
+          disclosure_shown_for: sanitizeDisclosureShownFor(
+            payload.fedcm_meta.disclosure_shown_for
+          ),
+        };
+      }
+
+      return res.status(200).json(responseBody);
     } catch (err) {
       console.error("ID token verification failed:", err.message);
       return res.status(401).json({ error: "ID token verification failed." });
@@ -374,6 +409,42 @@ function createApp(options = {}) {
     });
   });
 
+  app.get("/account-labels", (req, res) => {
+    res.render("account-labels.html", {
+      ...baseLocals(),
+      title: "FedCM RP Demo - Custom Account Labels",
+      description: "FedCM custom account labels and multiple config URLs demo",
+      nonce: issueNonce(req),
+    });
+  });
+
+  app.get("/login-hint", (req, res) => {
+    res.render("login-hint.html", {
+      ...baseLocals(),
+      title: "FedCM RP Demo - Login Hint",
+      description: "FedCM Login Hint demo",
+      nonce: issueNonce(req),
+    });
+  });
+
+  app.get("/context", (req, res) => {
+    res.render("context.html", {
+      ...baseLocals(),
+      title: "FedCM RP Demo - RP Context Strings",
+      description: "FedCM RP context strings demo",
+      nonce: issueNonce(req),
+    });
+  });
+
+  app.get("/auto-reauthn", (req, res) => {
+    res.render("auto-reauthn.html", {
+      ...baseLocals(),
+      title: "FedCM RP Demo - Auto-Reauthentication & Mediation Modes",
+      description: "FedCM Auto-Reauthentication and mediation modes demo",
+      nonce: issueNonce(req),
+    });
+  });
+
   app.get("/alternative-fields", (req, res) => {
     res.render("alternative-fields.html", {
       ...baseLocals(),
@@ -397,6 +468,15 @@ function createApp(options = {}) {
       ...baseLocals(),
       title: "FedCM RP Demo - Cross-Origin Iframe",
       description: "FedCM called from a cross-origin iframe",
+    });
+  });
+
+  app.get("/storage-access", (req, res) => {
+    res.render("storage-access.html", {
+      ...baseLocals(),
+      title: "FedCM RP Demo - Storage Access API",
+      description: "FedCM integration with the Storage Access API",
+      nonce: issueNonce(req),
     });
   });
 
@@ -432,6 +512,42 @@ function createApp(options = {}) {
       ...baseLocals(),
       title: "FedCM RP Demo - Metrics Endpoint",
       description: "FedCM Metrics Endpoint demo",
+      nonce: issueNonce(req),
+    });
+  });
+
+  app.get("/error-api", (req, res) => {
+    res.render("error-api.html", {
+      ...baseLocals(),
+      title: "FedCM RP Demo - Error API",
+      description: "FedCM Error API and IdentityCredentialError.error demo",
+      nonce: issueNonce(req),
+    });
+  });
+
+  app.get("/idp-links", (req, res) => {
+    res.render("idp-links.html", {
+      ...baseLocals(),
+      title: "FedCM RP Demo - IdP Links",
+      description: "FedCM IdP Links disclosure UI demo",
+      nonce: issueNonce(req),
+    });
+  });
+
+  app.get("/idp-registration", (req, res) => {
+    res.render("idp-registration.html", {
+      ...baseLocals(),
+      title: "FedCM RP Demo - IdP Registration API",
+      description: "FedCM IdP Registration API open federation demo",
+      nonce: issueNonce(req),
+    });
+  });
+
+  app.get("/lightweight", (req, res) => {
+    res.render("lightweight.html", {
+      ...baseLocals(),
+      title: "FedCM RP Demo - Lightweight FedCM (Accounts Push)",
+      description: "FedCM Lightweight Mode accounts push demo",
       nonce: issueNonce(req),
     });
   });

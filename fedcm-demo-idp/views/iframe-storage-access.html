@@ -1,0 +1,157 @@
+<!--
+ Copyright 2026 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+
+ NOTE: This is not an officially supported Google product
+-->
+<!DOCTYPE html>
+<html lang="en" data-role="{{role}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{idpName}} Storage Access API iframe</title>
+    <link rel="icon" href="{{idpLogo}}" type="image/png" />
+    <link rel="stylesheet" href="/style.css" />
+    <meta name="idp-origin" content="{{idp_origin}}" />
+  </head>
+  <body class="iframe-body iframe-rp-body">
+    <main class="iframe-content">
+      <p class="instructions">
+        Embedded iframe from
+        <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">{{idpName}}</a>.
+        Check or request unpartitioned storage access and verify whether the IdP session cookie is sent to <code>/auth/status</code>.
+      </p>
+
+      <dl class="status-list" aria-live="polite">
+        <dt>hasStorageAccess()</dt>
+        <dd id="saa-status">Checking...</dd>
+        <dt>requestStorageAccess()</dt>
+        <dd id="request-result">Not called yet</dd>
+        <dt>IdP session cookie</dt>
+        <dd id="cookie-status">Checking...</dd>
+      </dl>
+
+      <div class="actions">
+        <button id="check-saa" type="button" class="btn btn-secondary">
+          Check hasStorageAccess()
+        </button>
+        <button id="request-saa" type="button" class="btn btn-primary">
+          Call requestStorageAccess()
+        </button>
+      </div>
+    </main>
+    <div id="snackbar" role="status" aria-live="polite"></div>
+    <script type="module" nonce="{{cspNonce}}">
+      import { toast } from "/client.js";
+
+      const saaStatusEl = document.querySelector("#saa-status");
+      const requestResultEl = document.querySelector("#request-result");
+      const cookieStatusEl = document.querySelector("#cookie-status");
+      const checkBtn = document.querySelector("#check-saa");
+      const requestBtn = document.querySelector("#request-saa");
+
+      function setStatus(el, text, className = "") {
+        el.textContent = text;
+        el.className = className;
+      }
+
+      async function refreshCookieStatus() {
+        try {
+          const res = await fetch("/auth/status", {
+            credentials: "include",
+            cache: "no-store",
+            headers: {
+              "X-Requested-With": "XMLHttpRequest",
+            },
+          });
+          if (!res.ok) {
+            setStatus(
+              cookieStatusEl,
+              `Error (HTTP ${res.status})`,
+              "status-error"
+            );
+            return;
+          }
+          const data = await res.json();
+          if (data.signedIn) {
+            setStatus(
+              cookieStatusEl,
+              `Signed in as ${data.username || "unknown"}`,
+              "status-ok"
+            );
+          } else {
+            setStatus(
+              cookieStatusEl,
+              "Not signed in (cookie blocked or signed out)"
+            );
+          }
+        } catch (err) {
+          setStatus(
+            cookieStatusEl,
+            `Error: ${err?.message || "Failed to check session"}`,
+            "status-error"
+          );
+        }
+      }
+
+      async function checkStorageAccess() {
+        if (typeof document.hasStorageAccess !== "function") {
+          setStatus(saaStatusEl, "Unsupported", "status-error");
+        } else {
+          try {
+            const hasAccess = await document.hasStorageAccess();
+            setStatus(
+              saaStatusEl,
+              String(hasAccess),
+              hasAccess ? "status-ok" : ""
+            );
+          } catch (err) {
+            setStatus(
+              saaStatusEl,
+              `Error: ${err?.message || err}`,
+              "status-error"
+            );
+          }
+        }
+        await refreshCookieStatus();
+      }
+
+      async function requestStorageAccess() {
+        if (typeof document.requestStorageAccess !== "function") {
+          setStatus(requestResultEl, "Unsupported", "status-error");
+          toast("Storage Access API is not supported in this browser.");
+          return;
+        }
+        requestBtn.disabled = true;
+        try {
+          await document.requestStorageAccess();
+          setStatus(requestResultEl, "Granted", "status-ok");
+          toast("Storage access granted.");
+        } catch (err) {
+          const message = err?.message || String(err);
+          setStatus(requestResultEl, `Rejected: ${message}`, "status-error");
+          toast(`Storage access rejected: ${message}`);
+        } finally {
+          requestBtn.disabled = false;
+          await checkStorageAccess();
+        }
+      }
+
+      checkBtn.addEventListener("click", checkStorageAccess);
+      requestBtn.addEventListener("click", requestStorageAccess);
+
+      await checkStorageAccess();
+    </script>
+  </body>
+</html>

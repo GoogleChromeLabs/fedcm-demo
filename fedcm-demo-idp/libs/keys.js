@@ -121,19 +121,31 @@ function createKeyManager(config) {
 
   const getJwks = () => ({ keys: [publicJwk] });
 
-  const signIdToken = async ({ user, clientId, nonce }) => {
+  const signIdToken = async ({
+    user,
+    clientId,
+    nonce,
+    fedcmMeta,
+    minimalClaims = false,
+  }) => {
     const privateKey = await privateKeyPromise;
     const fullName = `${user.given_name} ${user.family_name}`.trim();
-    const claims = {
-      email: user.email || user.username,
-      name: fullName,
-      given_name: user.given_name,
-      family_name: user.family_name,
-      picture: user.picture,
-    };
+    const claims = minimalClaims
+      ? {}
+      : {
+          email: user.email || user.username,
+          name: fullName,
+          given_name: user.given_name,
+          family_name: user.family_name,
+          picture: user.picture,
+        };
 
     if (nonce !== undefined && nonce !== null && String(nonce).length > 0) {
       claims.nonce = String(nonce);
+    }
+
+    if (fedcmMeta && typeof fedcmMeta === "object") {
+      claims.fedcm_meta = fedcmMeta;
     }
 
     return new jose.SignJWT(claims)

@@ -1,0 +1,209 @@
+{{!--
+ Copyright 2026 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+
+ NOTE: This is not an officially supported Google product
+--}}
+<h2 class="center">FedCM RP Demo: Auto-Reauthentication &amp; Mediation Modes</h2>
+<p id="unsupported" class="warning hidden">
+  Your browser does not support FedCM.
+</p>
+<div id="profile" class="center"></div>
+<div id="login" class="center">
+  <p class="instructions">
+    Sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> with a returning account (such as <code>demo@example.com</code>), pick a <code>mediation</code> mode, and inspect both client-side <code>credential.isAutoSelected</code> and IdP-received <code>is_auto_selected</code>.
+  </p>
+
+  <div class="demo-controls">
+    <fieldset class="option-group">
+      <legend>Mediation Mode (top-level <code>mediation</code>)</legend>
+      <div class="option-list option-list-column">
+        <label class="option-item">
+          <input type="radio" name="mediation" value="optional" checked />
+          <span><code>optional</code> <span class="option-hint">— auto-reauthenticates returning users when eligible (default)</span></span>
+        </label>
+        <label class="option-item">
+          <input type="radio" name="mediation" value="silent" />
+          <span><code>silent</code> <span class="option-hint">— auto-reauthenticates silently or fails without UI</span></span>
+        </label>
+        <label class="option-item">
+          <input type="radio" name="mediation" value="required" />
+          <span><code>required</code> <span class="option-hint">— always shows the account chooser</span></span>
+        </label>
+      </div>
+    </fieldset>
+  </div>
+
+  <div class="button-row">
+    <button id="sign-in" type="button" class="btn btn-filled">Sign in with IdP</button>
+    <button id="prevent-silent-access" type="button" class="btn btn-outlined">Call preventSilentAccess()</button>
+  </div>
+  <div id="status-note" class="status-note hidden" role="status" aria-live="polite"></div>
+</div>
+
+<div class="accordion">
+  <details class="accordion-item" open>
+    <summary class="accordion-header">What's this demo?</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        FedCM supports silent auto-reauthentication for returning users who have a single approved account on the IdP. The top-level <code>mediation</code> option controls whether the browser may auto-select (<code>optional</code>), must stay silent (<code>silent</code>), or must prompt the user (<code>required</code>). Calling <code>navigator.credentials.preventSilentAccess()</code> opts the user out of silent sign-in on sign-out.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">Prerequisites</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Use Chrome 115+ and sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> with a single approved account (such as <code>demo@example.com</code>). Auto-reauthentication requires a prior explicit FedCM sign-in on this RP without calling <code>preventSilentAccess()</code>. After signing in below, use <strong>Clear RP session (no preventSilentAccess)</strong> to simulate a returning visit with auto-reauthn still enabled, or click <strong>Sign-out</strong> to call <code>preventSilentAccess()</code>. Chrome also enforces a 10-minute quiet period between auto-reauthentications per site.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">How to implement</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Pass <code>mediation</code> at the top level of <code>navigator.credentials.get()</code> (passive mode), check <code>credential.isAutoSelected</code>, and call <code>navigator.credentials.preventSilentAccess()</code> when the user signs out:
+      </p>
+      <pre><code>const credential = await navigator.credentials.get({
+  mediation: "optional",
+  identity: {
+    providers: [{
+      configURL: "{{idp_origin}}/fedcm.json",
+      clientId: "{{client_id}}",
+      params: { nonce: "{{nonce}}" },
+    }],
+  },
+});
+console.log("Auto-selected:", credential.isAutoSelected);
+
+// On sign-out:
+await navigator.credentials.preventSilentAccess();</code></pre>
+    </div>
+  </details>
+</div>
+
+<script type="module">
+  import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
+
+  const configURL = "{{idp_origin}}/fedcm.json";
+  const clientId = "{{client_id}}";
+  const nonce = "{{nonce}}";
+
+  const statusNote = $("#status-note");
+
+  function showStatusNote(title, detail) {
+    statusNote.replaceChildren();
+    const heading = document.createElement("p");
+    const strong = document.createElement("strong");
+    strong.textContent = title;
+    heading.appendChild(strong);
+    const body = document.createElement("p");
+    body.textContent = detail;
+    statusNote.append(heading, body);
+    statusNote.classList.remove("hidden");
+  }
+
+  async function signIn() {
+    const mediation =
+      document.querySelector('input[name="mediation"]:checked')?.value ||
+      "optional";
+
+    statusNote.classList.add("hidden");
+
+    try {
+      loading.start();
+      const credential = await navigator.credentials.get({
+        mediation,
+        identity: {
+          providers: [{
+            configURL,
+            clientId,
+            params: { nonce },
+          }],
+        },
+      });
+      const user = await postJson("/verify", { token: credential.token });
+      renderSignedIn($("#profile"), user, {
+        payloadTitle: "Auto-Reauthentication status:",
+        payloadData: {
+          mediation,
+          "credential.isAutoSelected": Boolean(credential.isAutoSelected),
+          "fedcm_meta.is_auto_selected":
+            user.fedcm_meta?.is_auto_selected ?? null,
+        },
+        onSignOut: () => signOutAndRedirect("You are signed out."),
+        onDisconnect: async () => {
+          try {
+            await IdentityCredential.disconnect({
+              configURL,
+              clientId,
+              accountHint: user.sub,
+            });
+            await signOutAndRedirect("You are disconnected and signed out.");
+          } catch (err) {
+            console.error(err);
+            toast(err.message || "Account disconnection failed.");
+          }
+        },
+      });
+      const actionsRow = $("#profile .button-row");
+      if (actionsRow) {
+        const clearSessionBtn = document.createElement("button");
+        clearSessionBtn.id = "clear-session";
+        clearSessionBtn.type = "button";
+        clearSessionBtn.className = "btn btn-outlined";
+        clearSessionBtn.textContent = "Clear RP session (no preventSilentAccess)";
+        clearSessionBtn.addEventListener("click", () => {
+          loading.start();
+          location.href = `/signout?back=${encodeURIComponent(location.pathname)}`;
+        });
+        actionsRow.appendChild(clearSessionBtn);
+      }
+      $("#login").classList.add("hidden");
+    } catch (err) {
+      console.error(err);
+      toast(err.message);
+      if (mediation === "silent") {
+        showStatusNote(
+          `mediation: "silent" rejected (${err.message})`,
+          "Chrome intentionally returns a generic error whenever silent auto-reauthentication is ineligible. Open DevTools Console for the exact reason — common causes are preventSilentAccess() being called on Sign-out, no prior explicit FedCM sign-in on this RP, multiple accounts on the IdP, or Chrome's 10-minute auto-reauthentication quiet period."
+        );
+      }
+    } finally {
+      loading.stop();
+    }
+  }
+
+  $("#sign-in").addEventListener("click", async () => {
+    if ("IdentityCredential" in window) {
+      await signIn();
+    } else {
+      $("#unsupported").classList.remove("hidden");
+    }
+  });
+
+  $("#prevent-silent-access").addEventListener("click", async () => {
+    if (!navigator.credentials?.preventSilentAccess) {
+      toast("navigator.credentials.preventSilentAccess() is not supported.");
+      return;
+    }
+    try {
+      await navigator.credentials.preventSilentAccess();
+      toast("preventSilentAccess() called — silent auto-reauthn is paused.");
+    } catch (err) {
+      console.error(err);
+      toast(err.message || "preventSilentAccess() failed.");
+    }
+  });
+</script>

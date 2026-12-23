@@ -46,31 +46,44 @@ const ERROR_DETAILS = Object.freeze({
   invalid_request: {
     title: "Invalid Request",
     description:
-      "The identity request was malformed or missing required parameters.",
+      "The identity assertion request was malformed or missing required parameters (OAuth 2.0 invalid_request).",
+    guidance:
+      "In this demo, the IdP simulated an invalid_request error based on your selected account status. Change your status back to Signed In in Account Settings to restore normal sign-in.",
   },
   unauthorized_client: {
     title: "Unauthorized Client",
     description:
-      "This Relying Party is not authorized to request tokens for this account.",
+      "This Relying Party is not authorized to request tokens for this account (OAuth 2.0 unauthorized_client).",
+    guidance:
+      "In production, verify that the Relying Party's clientId is registered and approved with the Identity Provider. In this demo, switch your account status back to Signed In in Account Settings.",
   },
   access_denied: {
     title: "Access Denied",
     description:
-      "Access to this account was denied by the Identity Provider policy.",
+      "Access to this account was denied by Identity Provider policy (OAuth 2.0 access_denied).",
+    guidance:
+      "In production, check whether this account has permission to sign in to the Relying Party. In this demo, switch your account status back to Signed In in Account Settings.",
   },
   server_error: {
     title: "Server Error",
     description:
-      "The Identity Provider encountered an unexpected error while issuing the token.",
+      "The Identity Provider encountered an unexpected server error while issuing the token (OAuth 2.0 server_error).",
+    guidance:
+      "Retry the sign-in later, or switch your demo account status back to Signed In in Account Settings.",
   },
   temporarily_unavailable: {
     title: "Temporarily Unavailable",
     description:
-      "The Identity Provider is temporarily unable to process sign-in requests. Please try again later.",
+      "The Identity Provider is temporarily unable to process sign-in requests due to load or maintenance (OAuth 2.0 temporarily_unavailable).",
+    guidance:
+      "Wait a moment and try again, or switch your demo account status back to Signed In in Account Settings.",
   },
   session_expired: {
     title: "Session Expired",
-    description: "Your Identity Provider session has expired. Please sign in again.",
+    description:
+      "Your Identity Provider session has expired. Please sign in again.",
+    guidance:
+      "Sign in on the Identity Provider again and select Signed In to continue.",
   },
 });
 
@@ -221,6 +234,33 @@ function createApp(env = process.env) {
       disconnect_endpoint: "/auth/disconnect",
       login_url: "/login",
       supports_use_other_account: true,
+      federations: ["https://fedcm-demo.example/federation"],
+      branding: brandConfig,
+    });
+  });
+
+  app.get("/fedcm-developer.json", (req, res) => {
+    return res.json({
+      accounts_endpoint: "/auth/accounts",
+      client_metadata_endpoint: "/auth/metadata",
+      id_assertion_endpoint: "/auth/idtokens",
+      disconnect_endpoint: "/auth/disconnect",
+      login_url: "/login",
+      supports_use_other_account: true,
+      account_label: "developer",
+      branding: brandConfig,
+    });
+  });
+
+  app.get("/fedcm-personal.json", (req, res) => {
+    return res.json({
+      accounts_endpoint: "/auth/accounts",
+      client_metadata_endpoint: "/auth/metadata",
+      id_assertion_endpoint: "/auth/idtokens",
+      disconnect_endpoint: "/auth/disconnect",
+      login_url: "/login",
+      supports_use_other_account: true,
+      account_label: "personal",
       branding: brandConfig,
     });
   });
@@ -343,14 +383,19 @@ function createApp(env = process.env) {
     const user = res.locals.user;
     const back = sanitizeBackUrl(req.query.back, config);
     const currentStatus = user.status || "signed_in";
+    const givenName = user.given_name || "Demo";
+    const familyName = user.family_name || "User";
 
     return res.render("home.html", {
       username: req.session.username,
+      account_id: user.id || "",
+      account_name: `${givenName} ${familyName}`.trim(),
+      account_email: user.email || user.username || "",
       approved_clients: Array.isArray(user.approved_clients)
         ? user.approved_clients
         : [],
-      given_name: user.given_name || "Demo",
-      family_name: user.family_name || "User",
+      given_name: givenName,
+      family_name: familyName,
       picture: user.picture || "",
       backURL: back,
       statuses: buildStatusOptions(currentStatus),
@@ -393,16 +438,21 @@ function createApp(env = process.env) {
 
   app.get("/error.html", (req, res) => {
     const rawType = typeof req.query.type === "string" ? req.query.type.trim() : "";
-    const details = ERROR_DETAILS[rawType] || {
-      title: "Authentication Error",
-      description:
-        "An error occurred during the FedCM authentication flow. Check your IdP account status and try again.",
-    };
+    const details = Object.hasOwn(ERROR_DETAILS, rawType)
+      ? ERROR_DETAILS[rawType]
+      : {
+          title: "Authentication Error",
+          description:
+            "An error occurred during the FedCM authentication flow. Check your IdP account status and try again.",
+          guidance: "",
+        };
 
     return res.render("error.html", {
       errorType: rawType || "unknown_error",
       errorTitle: details.title,
       errorDescription: details.description,
+      errorGuidance: details.guidance || "",
+      rpUrl: config.rpUrl,
     });
   });
 
@@ -430,6 +480,18 @@ function createApp(env = process.env) {
     }
 
     return res.render("iframe-button.html", {
+      layout: false,
+      rp_origin: config.rpUrl,
+      idp_origin: config.origin,
+    });
+  });
+
+  app.get("/iframe-storage-access", (req, res) => {
+    res.setHeader(
+      "Content-Security-Policy",
+      buildCsp(res.locals.cspNonce, config.rpUrl)
+    );
+    return res.render("iframe-storage-access.html", {
       layout: false,
       rp_origin: config.rpUrl,
       idp_origin: config.origin,

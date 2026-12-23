@@ -18,6 +18,9 @@
       "login_hints": [
         "demo@example.com",
         "elisa"
+      ],
+      "label_hints": [
+        "personal"
       ]
     },
     {
@@ -32,6 +35,9 @@
       "login_hints": [
         "hhjs@example.com",
         "bob"
+      ],
+      "label_hints": [
+        "developer"
       ]
     },
     {
@@ -46,6 +52,9 @@
       "login_hints": [
         "agektmr",
         "agektmr@example.com"
+      ],
+      "label_hints": [
+        "developer"
       ]
     },
     {
@@ -60,6 +69,10 @@
       "login_hints": [
         "john.doe",
         "john.doe@example.com"
+      ],
+      "label_hints": [
+        "personal",
+        "developer"
       ]
     },
     {
@@ -95,6 +108,9 @@
       "login_hints": [
         "demo@example.com",
         "alex"
+      ],
+      "label_hints": [
+        "personal"
       ]
     },
     {
@@ -109,6 +125,9 @@
       "login_hints": [
         "agektmr",
         "agektmr@example.com"
+      ],
+      "label_hints": [
+        "developer"
       ]
     },
     {
@@ -123,6 +142,10 @@
       "login_hints": [
         "john.doe",
         "john.doe@example.com"
+      ],
+      "label_hints": [
+        "personal",
+        "developer"
       ]
     },
     {

@@ -80,6 +80,55 @@
   <a class="btn" href="/auth/signout">Sign out</a>
   <a class="btn btn-secondary" href="{{backURL}}">Visit the RP to try FedCM</a>
 </div>
+<details class="accordion-item">
+  <summary class="accordion-header">Experimental IdP APIs</summary>
+  <div class="accordion-content">
+    <section class="experimental-group">
+      <h3>IdP Registration (<code>FedCmIdPRegistration</code>)</h3>
+      <p class="instructions">
+        Register this IdP's <code>/fedcm.json</code> with the browser so RPs using
+        <code>configURL: "any"</code> and
+        <code>federation: "https://fedcm-demo.example/federation"</code> can discover it.
+        Requires <code>chrome://flags/#fedcm-idp-registration</code>. Registered IdPs skip
+        <code>/auth/accounts</code> in Chromium, so also enable
+        <code>chrome://flags/#fedcm-lightweight-mode</code> and click
+        <strong>Push Account via Login Status API</strong> below (plus
+        <code>chrome://flags/#fedcm-active-mode-multiple-identity-providers</code> when registering
+        more than one IdP in active mode).
+      </p>
+      <div class="actions">
+        <button type="button" id="register-idp" class="btn btn-secondary">
+          Register IdP (IdentityProvider.register)
+        </button>
+        <button type="button" id="unregister-idp" class="btn">
+          Unregister IdP
+        </button>
+      </div>
+    </section>
+    <section class="experimental-group">
+      <h3>Lightweight FedCM / Accounts Push (<code>FedCmLightweightMode</code>)</h3>
+      <p class="instructions">
+        Push this signed-in account's metadata to the browser via
+        <code>navigator.login.setStatus("logged-in", { accounts })</code> so FedCM can show the
+        account chooser without fetching <code>/auth/accounts</code>.
+        Requires <code>chrome://flags/#fedcm-lightweight-mode</code>.
+      </p>
+      <div class="actions">
+        <button
+          type="button"
+          id="push-accounts"
+          class="btn btn-secondary"
+          data-account-id="{{account_id}}"
+          data-account-name="{{account_name}}"
+          data-account-email="{{account_email}}"
+          data-account-picture="{{picture}}"
+        >
+          Push Account via Login Status API
+        </button>
+      </div>
+    </section>
+  </div>
+</details>
 <script type="module" nonce="{{cspNonce}}">
   import { _fetch, toast } from "/client.js";
 
@@ -102,6 +151,81 @@
       }, 2000);
     } catch (err) {
       toast(err.message || String(err));
+    }
+  });
+
+  const configURL = `${window.location.origin}/fedcm.json`;
+
+  const registerBtn = document.querySelector("#register-idp");
+  registerBtn?.addEventListener("click", async () => {
+    if (typeof window.IdentityProvider?.register !== "function") {
+      toast(
+        "IdentityProvider.register() is not available. Enable chrome://flags/#fedcm-idp-registration."
+      );
+      return;
+    }
+    try {
+      await window.IdentityProvider.register(configURL);
+      toast(`Registered ${configURL} as a FedCM IdP.`);
+    } catch (err) {
+      toast(err?.message || "IdP registration failed.");
+    }
+  });
+
+  const unregisterBtn = document.querySelector("#unregister-idp");
+  unregisterBtn?.addEventListener("click", async () => {
+    if (typeof window.IdentityProvider?.unregister !== "function") {
+      toast(
+        "IdentityProvider.unregister() is not available. Enable chrome://flags/#fedcm-idp-registration."
+      );
+      return;
+    }
+    try {
+      await window.IdentityProvider.unregister(configURL);
+      toast(`Unregistered ${configURL}.`);
+    } catch (err) {
+      toast(err?.message || "IdP unregistration failed.");
+    }
+  });
+
+  const pushAccountsBtn = document.querySelector("#push-accounts");
+  pushAccountsBtn?.addEventListener("click", async () => {
+    if (typeof navigator.login?.setStatus !== "function") {
+      toast(
+        "navigator.login.setStatus() is not available. Enable chrome://flags/#fedcm-lightweight-mode."
+      );
+      return;
+    }
+    const { accountId, accountName, accountEmail, accountPicture } =
+      pushAccountsBtn.dataset;
+    const account = {
+      id: accountId,
+      name: accountName,
+      email: accountEmail,
+    };
+    if (accountPicture) {
+      account.picture = accountPicture;
+    }
+    let accountsRead = false;
+    try {
+      await navigator.login.setStatus("logged-in", {
+        get accounts() {
+          accountsRead = true;
+          return [account];
+        },
+      });
+      if (!accountsRead) {
+        toast(
+          "Login status set, but account push was ignored. Enable chrome://flags/#fedcm-lightweight-mode."
+        );
+        return;
+      }
+      toast("Pushed account metadata via navigator.login.setStatus().");
+    } catch (err) {
+      toast(
+        err?.message ||
+          "Failed to push account metadata. Enable chrome://flags/#fedcm-lightweight-mode."
+      );
     }
   });
 </script>
