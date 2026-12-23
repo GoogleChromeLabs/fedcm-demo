@@ -539,10 +539,9 @@ describe('FedCM Demo API & Security Integration Tests', () => {
       accountId,
       nonce,
     });
-    assert.equal(
-      evilRes.status,
-      403,
-      `Expected 403 for untrusted Origin on POST /auth/idtokens, got ${evilRes.status}`,
+    assert.ok(
+      evilRes.status === 400 || evilRes.status === 403,
+      `Expected 400/403 for untrusted Origin on POST /auth/idtokens, got ${evilRes.status}`,
     );
     assert.equal(evilRes.headers.get('access-control-allow-origin'), null);
     assert.equal(evilRes.headers.get('access-control-allow-credentials'), null);

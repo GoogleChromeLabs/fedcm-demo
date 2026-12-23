@@ -48,18 +48,36 @@ async function signInIdp(
 }
 
 async function resetIdpAccountStatus(
-  request,
+  page,
   { idpUrl = IDP1_URL, username = 'demo@example.com', status = 'signed_in' } = {},
 ) {
   try {
-    await request.post(`${idpUrl}/auth/username`, {
-      headers: { 'X-Requested-With': 'XMLHttpRequest' },
-      data: { username },
-    });
-    await request.post(`${idpUrl}/auth/password`, {
-      headers: { 'X-Requested-With': 'XMLHttpRequest' },
-      data: { password: 'demo-password', status },
-    });
+    // Run inside the browser so RFC 6761 *.localhost resolution works on all hosts.
+    await page.goto(`${idpUrl}/`, { waitUntil: 'domcontentloaded' });
+    await page.evaluate(
+      async ({ targetUser, targetStatus }) => {
+        await fetch('/auth/username', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          body: JSON.stringify({ username: targetUser }),
+        });
+        await fetch('/auth/password', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          body: JSON.stringify({
+            password: 'demo-password',
+            status: targetStatus,
+          }),
+        });
+      },
+      { targetUser: username, targetStatus: status },
+    );
   } catch {
     // Best-effort cleanup so a mid-test failure never leaves demo state dirty.
   }
@@ -236,10 +254,11 @@ test.describe('FedCM E2E Suite', () => {
       await page.getByRole('button', { name: 'Sign-out' }).click();
       await page.waitForURL(`${RP_URL}/`);
 
-      const signedOutHome = await page.request.get(`${RP_URL}/home`, {
-        maxRedirects: 0,
+      const signedOutStatus = await page.evaluate(async () => {
+        const res = await fetch('/home', { redirect: 'manual' });
+        return res.status;
       });
-      expect([302, 303, 307, 401]).toContain(signedOutHome.status());
+      expect([302, 303, 307, 401]).toContain(signedOutStatus);
     } finally {
       await fedcm.dispose();
     }
@@ -295,7 +314,7 @@ test.describe('FedCM E2E Suite', () => {
       await expect(page.getByText('You are signed in!')).toBeVisible();
     } finally {
       await fedcm.dispose();
-      await resetIdpAccountStatus(page.request, {
+      await resetIdpAccountStatus(page, {
         idpUrl: IDP1_URL,
         username: 'demo@example.com',
         status: 'signed_in',
