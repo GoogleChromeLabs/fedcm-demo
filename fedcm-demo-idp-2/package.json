@@ -22,9 +22,9 @@
     "lowdb": "^8.0.3",
     "lowdb-session-store": "^1.1.1",
     "mini-css-extract-plugin": "^2.10.2",
-    "sass": "^2.2.0",
+    "sass": "^2.3.0",
     "sass-loader": "^17.2.0",
-    "webpack": "^5.114.1",
+    "webpack": "^5.114.2",
     "webpack-cli": "^7.3.3"
   },
   "peerDependencies": {
