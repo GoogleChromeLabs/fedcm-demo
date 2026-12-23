@@ -2,170 +2,85 @@
 
 # FedCM Relying Party (RP) Demo
 
-This project is a demonstration of a **Relying Party (RP)** implementing the [Federated Credential Management (FedCM) API](https://developer.chrome.com/docs/identity/fedcm/overview).
+This project demonstrates a **Relying Party (RP)** implementing the [Federated Credential Management (FedCM) API](https://developer.chrome.com/docs/identity/fedcm/overview). It is intentionally zero-build and minimal so developers can read each page's raw `navigator.credentials.get()` and `IdentityCredential.disconnect()` calls directly in `views/`.
 
-It is designed to work alongside a FedCM-compatible [Identity Provider (IdP)](https://github.com/GoogleChromeLabs/fedcm-demo/tree/main/fedcm-demo-idp) to showcase how a user can sign in to a website (the RP) using their existing account from another service (the IdP). This process happens through a browser-mediated flow with the FedCM API.
-
-For a complete overview of the FedCM API and its goals, please refer to the [Official FedCM Documentation](https://developer.chrome.com/docs/identity/fedcm/overview).
-
-This demo is part of a pair. You will also need to run the corresponding **[IdP Demo](../fedcm-demo-idp)** for the full sign-in flow to work.
-
-## Setting up a mock cross-site environment 
-
-For the FedCM flow to work correctly and to accurately simulate a real-world scenario, your browser needs to perceive the Identity Provider (IdP) and Relying Party (RP) as **separate, secure domains**. 
-
-This section explains how to use **Caddy** to set up a local reverse proxy that serves your demos on mock domains with HTTPS. This ensures your browser treats them as cross-site, allowing you to test FedCM in an appropriate context.
-
-### 1. Update Your Hosts File
-
-This step requires **administrator/root privileges**.
-
-Add the following entries to your system's hosts file. This maps the mock domains to your local machine (`127.0.0.1`), allowing your browser to find them.
-
-* **Windows:** `C:\Windows\System32\drivers\etc\hosts`
-* **macOS/Linux:** `/etc/hosts`
-
-```
-127.0.0.1       fedcm-demo-idp.localhost
-127.0.0.1       fedcm-demo-rp.localhost
-```
-
-### 2. Start the Caddy Proxy
-
-A Caddy configuration file (`caddy/Caddyfile`) and a startup script (`mock-cross-site-env.sh` or `.bat`) are provided in the `fedcm/` directory of this monorepo.
-
-This script will start Caddy, which automatically handles HTTPS certificate generation and trust for `fedcm-demo-idp.localhost` and `fedcm-demo-rp.localhost`. The first time you run it, Caddy will ask for your system password to install a local certificate authority (CA) into your browser's trust store.
-
-Navigate to the `fedcm` directory and run the script:
-
-```bash
-cd fedcm
-chmod +x mock-cross-site-env.sh # Only needed once
-./mock-cross-site-env.sh
-```
-
-Keep the terminal window where Caddy is running open.
-
-### 3. Configure environment variables
-
-You need to specify the URLs of both the Identity Provider (IdP) and itself (the Relying Party).
-
-Create a new file in the current fedcm/fedcm-demo-rp file named .env.
-Add the following variables to the .env file, replacing the example URLs with your actual IdP and RP URLs with the mock domains you just set up:
-
-```
-PROVIDER_URLS=["https://fedcm-demo-idp.localhost"]
-RP_URL=https://fedcm-demo-rp.localhost
-IDP1_URL=https://fedcm-demo-idp.localhost
-```
-
-### 4. Run the demos
-Now make sure that the demos run on the right ports specified in the `/caddy/Caddyfile`. You can also modify thoe as needed, but the default is:
-* RP: 8080
-* IdP: 8081
-
-## Hosted instance
-
-We are transitioning to a new hosting solution for our live demo. Currently, you can check out the following URLs (but note that uptime for the current demo is not guaranteed):
-* [RP](https://csy9zq-8080.csb.app/)
-* [IdP](https://d2crcr-8080.csb.app/)
+It works alongside the [IdP Demo](../fedcm-demo-idp) in this repository.
 
 ## Prerequisites
 
-Before you begin, ensure you have the following:
+1. **Node.js 24+** (`>=24.0.0`)
+2. A browser that supports the [FedCM API](https://developer.mozilla.org/en-US/docs/Web/API/FedCM_API) (Chrome 108+, with newer demos noting specific versions or `chrome://flags`).
 
-1.  **Node.js and npm:** [Node.js](https://nodejs.org/) (v20+ recommended) installed on your system.
-2.  **A Compatible Browser:** A browser that [supports](https://developer.mozilla.org/en-US/docs/Web/API/FederatedCredential#browser_compatibility) the FedCM API.
+## Quick Start
 
-## Getting Started
+### 1. Install dependencies
 
-Follow these steps to set up and run the Relying Party demo server.
-
-### 1. Clone the Repository
-
-This project is part of a larger monorepo. To save time and space, we recommend using Git's sparse-checkout feature to download only the files needed for this specific demo.
+From `fedcm-demo-rp/`:
 
 ```bash
-# Create a new directory for the project and navigate into it
-git init fedcm-demo-rp-project
-cd fedcm-demo-rp-project
-
-# Add the remote repository
-git remote add origin https://github.com/GoogleChromeLabs/fedcm-demo.git
-
-# Configure sparse checkout to only pull the RP demo directory
-git sparse-checkout set fedcm/fedcm-demo-rp
-
-# Pull the files from the main branch
-git pull origin main
-
-# Navigate into the demo directory to run commands
-cd fedcm/fedcm-demo-rp
+npm ci
 ```
 
-### 2. Install Dependencies
+The server has only 4 runtime dependencies (`express`, `express-session`, `handlebars`, `jose`) and requires no build step.
 
-Install the required Node.js packages using npm:
+### 2. Configure environment variables
+
+Create a `.env` file in `fedcm-demo-rp/` (loaded automatically via Node 24 `--env-file-if-exists=.env`) or export these variables in your environment:
 
 ```bash
-npm install
+# Required: origins of the RP and both demo IdPs
+RP_URL=https://fedcm-demo-rp.localhost:8443
+IDP1_URL=https://fedcm-demo-idp.localhost:8443
+IDP2_URL=https://fedcm-demo-idp-2.localhost:8443
+
+# Optional
+RP_PORT=8080
+SESSION_SECRET=replace-with-a-random-secret-in-production
+# Override JWKS endpoints when running behind a local proxy with self-signed TLS
+# IDP1_JWKS_URL=http://127.0.0.1:8081/.well-known/jwks.json
+# IDP2_JWKS_URL=http://127.0.0.1:8082/.well-known/jwks.json
+CODE_SOURCE=https://github.com/GoogleChromeLabs/fedcm-demo
 ```
 
-### 3. Configure environment variables
+The server fails fast on startup if `RP_URL`, `IDP1_URL`, or `IDP2_URL` is missing.
 
-This demo needs to know the URLs of both the Identity Provider (IdP) and itself (the Relying Party).
-
-Create a new file in the current `fedcm/fedcm-demo-rp` file named `.env`.
-Add the following variables to the `.env` file, replacing the example URLs with your actual IdP and RP URLs:
+### 3. Run the server
 
 ```bash
-# The full URL of your running Identity Provider (IdP) demo
-IDP1_URL=https:/idp.example
-
-# The full URL of this Relying Party (RP) demo
-RP_URL=https://rp.exampke
-```
-### 4. Build
-
-```bash
-npm run build
+npm start
 ```
 
-### 5. Runs
-Start the RP server:
+When running the full multi-origin demo locally behind the monorepo's Caddy proxy (`npm start` from the repo root), the RP listens on port `8080` and is served at `https://fedcm-demo-rp.localhost:8443`.
 
-```bash
-npm run start
-```
-The server will be running and listening on http://localhost:8081. You will see a confirmation message in your terminal.
+## Demo Routes
 
-## How to Use the Demo
+| Route | Feature |
+| --- | --- |
+| `/` | Passive Mode |
+| `/active-mode` | Active Mode (`mode: "active"`) |
+| `/multi-idp` | Multiple Identity Providers (Passive) |
+| `/multi-idp-active` | Multiple Identity Providers (Active) |
+| `/domain-hint` | Domain Hint (Active) |
+| `/domain-hint-passive` | Domain Hint (Passive) |
+| `/alternative-fields` | Alternative Fields (`username`, `tel`) |
+| `/button` | Personalized Sign-In Button (`IdentityProvider.getUserInfo()`) |
+| `/authorization` | Authorization (Continuation API) |
+| `/iframe` | FedCM in Cross-Origin Iframe |
+| `/json-response` | Structured JSON Response in ID Assertion |
+| `/fedcm-from-autofill` | FedCM from Autofill (`mediation: "conditional"`) |
+| `/metrics` | FedCM Metrics Endpoint |
+| `/menu` | Categorized index of all demos and IdP links |
+| `/home` | Authenticated RP home page (requires session) |
+| `/healthz` | Health check endpoint (`200 {"status":"ok"}`) |
 
-To experience the FedCM flow, you must have both the IdP server and this RP server running simultaneously.
+## Security Notes
 
-1. Start both servers: Ensure you have started the server for the RP demo (typically on port 8080) and this IdP demo (on port 8081).
-1. Navigate to the RP Website: Open your browser and go to http://localhost:8081.
-1. Initiate Sign-In: Click the button that says "Sign in with a Demo IdP".
-1. Browser UI Prompt: This action triggers the FedCM API. You should see the browser's native UI appear, asking for your consent to sign in to the "RP Demo" using your account from the "IdP Demo".
-1. Complete Sign-In: Click "Continue". The browser will securely mediate the token exchange between the IdP and the RP.
-1. Logged-In State: The RP page will update to show that you are logged in, displaying the user information it received from the IdP.
+- ID tokens are verified with `jose` (`ES256`) against each allowed IdP's remote JWKS endpoint (`/.well-known/jwks.json`), checking issuer, audience (`RP_URL`), expiration, and a single-use session nonce.
+- For structured JSON assertion responses (`/json-response`), identity claims are read strictly from the verified JWT payload—never from unsigned JSON fields.
+- Sessions and user records use bounded in-memory stores for demo purposes only; use a shared persistent store and a fixed `SESSION_SECRET` in production deployments.
+
 ## License
 
-```
-Copyright 2025 Google, Inc.
+Copyright 2026 Google LLC
 
-Licensed to the Apache Software Foundation (ASF) under one or more contributor
-license agreements. See the NOTICE file distributed with this work for
-additional information regarding copyright ownership. The ASF licenses this
-file to you under the Apache License, Version 2.0 (the "License"); you may not
-use this file except in compliance with the License. You may obtain a copy of
-the License at
-
-http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
-WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
-License for the specific language governing permissions and limitations under
-the License.
-```
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with the License. You may obtain a copy of the License at <https://www.apache.org/licenses/LICENSE-2.0>.

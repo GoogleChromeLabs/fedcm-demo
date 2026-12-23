@@ -1,0 +1,52 @@
+<!--
+ Copyright 2026 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+
+ NOTE: This is not an officially supported Google product
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{#if title}}{{title}}{{else}}FedCM RP Demo{{/if}}</title>
+  <meta name="description" content="{{#if description}}{{description}}{{else}}FedCM Relying Party Demo{{/if}}" />
+  <link id="favicon" rel="icon" href="/rp-logo.png" type="image/png" />
+  <link rel="stylesheet" href="/style.css" />
+  {{#if nonce}}<meta name="nonce" content="{{nonce}}" />{{/if}}
+  {{#if client_id}}<meta name="fedcm_demo_client_id" content="{{client_id}}" />{{/if}}
+</head>
+<body>
+  <header class="top-app-bar">
+    <div class="bar-start">
+      <a id="menu" class="icon-btn" href="/menu" aria-label="Menu">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor">
+          <path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z" />
+        </svg>
+      </a>
+      <a class="title" href="/">{{#if header_title}}{{header_title}}{{else}}FedCM RP Demo{{/if}}</a>
+    </div>
+    <a id="code" class="icon-btn" href="{{code_source}}" target="_blank" rel="noopener noreferrer" aria-label="View source code">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor">
+        <path d="M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z" />
+      </svg>
+    </a>
+  </header>
+  <progress id="progress" class="hidden" aria-label="Loading"></progress>
+  <main class="content">
+    {{{body}}}
+  </main>
+  <div id="snackbar" role="status" aria-live="polite"></div>
+</body>
+</html>
