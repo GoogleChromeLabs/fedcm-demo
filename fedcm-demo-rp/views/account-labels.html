@@ -1,0 +1,202 @@
+{{!--
+ Copyright 2026 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+
+ NOTE: This is not an officially supported Google product
+--}}
+<h2 class="center">FedCM RP Demo: Custom Account Labels</h2>
+<p id="unsupported" class="warning hidden">
+  Your browser does not support FedCM.
+</p>
+<div id="profile" class="center"></div>
+<div id="login" class="center">
+  <p class="instructions">
+    Choose one of the IdP's config URLs below, then click the button to trigger FedCM. The browser filters accounts whose <code>label_hints</code> match the config file's <code>account_label</code>.
+  </p>
+  <fieldset class="config-picker">
+    <legend>Select IdP config URL</legend>
+    <label class="radio-option">
+      <input
+        type="radio"
+        name="account-label"
+        value="developer"
+        checked
+      />
+      <span class="radio-body">
+        <span class="radio-title">Developer accounts</span>
+        <span class="radio-meta"><code>{{idp_origin}}/fedcm-developer.json</code> (<code>account_label: "developer"</code>)</span>
+      </span>
+    </label>
+    <label class="radio-option">
+      <input
+        type="radio"
+        name="account-label"
+        value="personal"
+      />
+      <span class="radio-body">
+        <span class="radio-title">Personal accounts</span>
+        <span class="radio-meta"><code>{{idp_origin}}/fedcm-personal.json</code> (<code>account_label: "personal"</code>)</span>
+      </span>
+    </label>
+    <label class="radio-option">
+      <input
+        type="radio"
+        name="account-label"
+        value="all"
+      />
+      <span class="radio-body">
+        <span class="radio-title">All accounts (unlabeled)</span>
+        <span class="radio-meta"><code>{{idp_origin}}/fedcm.json</code> (no <code>account_label</code>)</span>
+      </span>
+    </label>
+  </fieldset>
+  <button id="sign-in" type="button" class="btn btn-filled">Sign in with IdP</button>
+  <p class="instructions">
+    Tip: sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> with <code>multiple-accounts</code> to see <code>agektmr</code> (<code>developer</code>), <code>john.doe</code> (<code>personal</code> + <code>developer</code>), and <code>multiple-accounts</code> (unlabeled) filtered live by the chosen configURL.
+  </p>
+</div>
+
+<div class="accordion">
+  <details class="accordion-item" open>
+    <summary class="accordion-header">What's this demo?</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Custom Account Labels let an IdP serve multiple FedCM config files — each declaring a top-level <code>account_label</code> — while tagging accounts with <code>label_hints</code> in the accounts endpoint response. The browser shows only accounts whose <code>label_hints</code> match the requested config file's <code>account_label</code> (or all accounts when no label is set).
+      </p>
+      <p class="instructions">
+        Multiple config URLs are authorized without exceeding the single-provider <code>provider_urls</code> limit by declaring shared <code>accounts_endpoint</code> and <code>login_url</code> values in <code>/.well-known/web-identity</code>.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">Prerequisites</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Use Chrome 137+ (shipped by default) and sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> with <code>multiple-accounts</code> so multiple labeled and unlabeled accounts are returned together.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">How to implement</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        1. Declare shared <code>accounts_endpoint</code> and <code>login_url</code> in <code>/.well-known/web-identity</code> to enable multiple config URLs:
+      </p>
+      <pre><code>{
+  "provider_urls": ["{{idp_origin}}/fedcm.json"],
+  "accounts_endpoint": "/auth/accounts",
+  "login_url": "/login"
+}</code></pre>
+      <p class="instructions">
+        2. Serve labeled config files with a top-level <code>account_label</code> and return <code>label_hints</code> on accounts from <code>/auth/accounts</code>:
+      </p>
+      <pre><code>// {{idp_origin}}/fedcm-developer.json
+{
+  "accounts_endpoint": "/auth/accounts",
+  "client_metadata_endpoint": "/auth/metadata",
+  "id_assertion_endpoint": "/auth/idtokens",
+  "disconnect_endpoint": "/auth/disconnect",
+  "login_url": "/login",
+  "supports_use_other_account": true,
+  "account_label": "developer"
+}
+
+// /auth/accounts entry
+{
+  "id": "idp1-agektmr",
+  "name": "Eiji Kitamura",
+  "email": "agektmr@example.com",
+  "label_hints": ["developer"]
+}</code></pre>
+      <p class="instructions">
+        3. On the RP, pass the desired config URL in <code>navigator.credentials.get()</code>:
+      </p>
+      <pre><code>const credential = await navigator.credentials.get({
+  identity: {
+    mode: "active",
+    providers: [{
+      configURL: "{{idp_origin}}/fedcm-developer.json",
+      clientId: "{{client_id}}",
+      params: { nonce: "{{nonce}}" },
+    }],
+  },
+});</code></pre>
+    </div>
+  </details>
+</div>
+
+<script type="module">
+  import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
+
+  const CONFIG_URLS = {
+    developer: "{{idp_origin}}/fedcm-developer.json",
+    personal: "{{idp_origin}}/fedcm-personal.json",
+    all: "{{idp_origin}}/fedcm.json",
+  };
+  const clientId = "{{client_id}}";
+  const nonce = "{{nonce}}";
+
+  function getSelectedConfigUrl() {
+    const selected = document.querySelector('input[name="account-label"]:checked')?.value;
+    return CONFIG_URLS[selected] || CONFIG_URLS.developer;
+  }
+
+  async function signIn() {
+    const selectedConfigUrl = getSelectedConfigUrl();
+    try {
+      loading.start();
+      const credential = await navigator.credentials.get({
+        identity: {
+          mode: "active",
+          providers: [{
+            configURL: selectedConfigUrl,
+            clientId,
+            params: { nonce },
+          }],
+        },
+      });
+      const user = await postJson("/verify", { token: credential.token });
+      renderSignedIn($("#profile"), user, {
+        onSignOut: () => signOutAndRedirect("You are signed out."),
+        onDisconnect: async () => {
+          try {
+            await IdentityCredential.disconnect({
+              configURL: selectedConfigUrl,
+              clientId,
+              accountHint: user.sub,
+            });
+            await signOutAndRedirect("You are disconnected and signed out.");
+          } catch (err) {
+            console.error(err);
+            toast(err.message || "Account disconnection failed.");
+          }
+        },
+      });
+      $("#login").classList.add("hidden");
+    } catch (err) {
+      console.error(err);
+      toast(err.message);
+    } finally {
+      loading.stop();
+    }
+  }
+
+  $("#sign-in").addEventListener("click", async () => {
+    if ("IdentityCredential" in window) {
+      await signIn();
+    } else {
+      $("#unsupported").classList.remove("hidden");
+    }
+  });
+</script>

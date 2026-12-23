@@ -58,17 +58,26 @@ When running the full multi-origin demo locally behind the monorepo's Caddy prox
 | --- | --- |
 | `/` | Passive Mode |
 | `/active-mode` | Active Mode (`mode: "active"`) |
+| `/auto-reauthn` | Auto-Reauthentication & Mediation Modes (`optional`, `silent`, `required`, `preventSilentAccess()`) |
 | `/multi-idp` | Multiple Identity Providers (Passive) |
 | `/multi-idp-active` | Multiple Identity Providers (Active) |
+| `/login-hint` | Login Hint (`loginHint` account filtering) |
 | `/domain-hint` | Domain Hint (Active) |
 | `/domain-hint-passive` | Domain Hint (Passive) |
-| `/alternative-fields` | Alternative Fields (`username`, `tel`) |
+| `/account-labels` | Custom Account Labels (`account_label` & `label_hints`) |
+| `/context` | RP Context Strings (`signin`, `signup`, `use`, `continue`) |
+| `/alternative-fields` | Interactive Fields API (`fields`, `fields: []`, and `disclosure_shown_for`) |
 | `/button` | Personalized Sign-In Button (`IdentityProvider.getUserInfo()`) |
 | `/authorization` | Authorization (Continuation API) |
 | `/iframe` | FedCM in Cross-Origin Iframe |
+| `/storage-access` | Storage Access API (FedCM trust signal for SAA) |
 | `/json-response` | Structured JSON Response in ID Assertion |
 | `/fedcm-from-autofill` | FedCM from Autofill (`mediation: "conditional"`) |
 | `/metrics` | FedCM Metrics Endpoint |
+| `/error-api` | Error API (`IdentityCredentialError.error` & `url`) |
+| `/idp-links` | IdP Links (`privacy_policy_url`, `terms_of_service_url`, `account_management_url`) |
+| `/idp-registration` | IdP Registration API (`configURL: "any"` & `federation`) |
+| `/lightweight` | Lightweight FedCM (Accounts Push via `navigator.login.setStatus()`) |
 | `/menu` | Categorized index of all demos and IdP links |
 | `/home` | Authenticated RP home page (requires session) |
 | `/healthz` | Health check endpoint (`200 {"status":"ok"}`) |

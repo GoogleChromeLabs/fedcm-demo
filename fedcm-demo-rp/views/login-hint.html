@@ -1,0 +1,173 @@
+{{!--
+ Copyright 2026 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+
+ NOTE: This is not an officially supported Google product
+--}}
+<h2 class="center">FedCM RP Demo: Login Hint</h2>
+<p id="unsupported" class="warning hidden">
+  Your browser does not support FedCM.
+</p>
+<div id="profile" class="center"></div>
+<div id="login" class="center">
+  <p class="instructions">
+    Sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> with <code>multiple-accounts</code> (or <code>demo@example.com</code>), enter a <code>loginHint</code>, and trigger FedCM to filter the account chooser.
+  </p>
+
+  <div class="demo-controls">
+    <div>
+      <label for="login-hint-input" class="control-label">
+        Login hint (<code>provider.loginHint</code>)
+      </label>
+      <input
+        type="text"
+        id="login-hint-input"
+        class="input-field"
+        value="agektmr"
+        placeholder="e.g. agektmr, john.doe, demo@example.com"
+      />
+    </div>
+
+    <div class="preset-row" role="group" aria-label="Login hint presets">
+      <button type="button" class="btn btn-outlined btn-sm" data-hint="agektmr">agektmr</button>
+      <button type="button" class="btn btn-outlined btn-sm" data-hint="john.doe">john.doe</button>
+      <button type="button" class="btn btn-outlined btn-sm" data-hint="demo@example.com">demo@example.com</button>
+    </div>
+
+    <fieldset class="option-group">
+      <legend>UI Mode (<code>identity.mode</code>)</legend>
+      <div class="option-list">
+        <label class="option-item">
+          <input type="radio" name="mode" value="active" checked />
+          <span><code>active</code> <span class="option-hint">(modal)</span></span>
+        </label>
+        <label class="option-item">
+          <input type="radio" name="mode" value="passive" />
+          <span><code>passive</code> <span class="option-hint">(widget)</span></span>
+        </label>
+      </div>
+    </fieldset>
+  </div>
+
+  <button id="sign-in" type="button" class="btn btn-filled">Sign in with IdP</button>
+</div>
+
+<div class="accordion">
+  <details class="accordion-item" open>
+    <summary class="accordion-header">What's this demo?</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        The <code>loginHint</code> provider option lets an RP filter the FedCM account chooser to accounts whose IdP <code>login_hints</code> array includes a specific identifier (such as a username or email). This is helpful when re-authenticating a known user or narrowing down a multi-account IdP session.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">Prerequisites</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Use Chrome 116+ (Chrome 132+ for active mode) and sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> with <code>multiple-accounts</code> (which returns <code>agektmr</code> and <code>john.doe</code> alongside the session account) or <code>demo@example.com</code>.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">How to implement</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Include <code>loginHint</code> on the provider entry in <code>navigator.credentials.get()</code>. On the IdP side, each entry returned by the accounts endpoint includes a <code>login_hints</code> array:
+      </p>
+      <pre><code>const credential = await navigator.credentials.get({
+  identity: {
+    mode: "active",
+    providers: [{
+      configURL: "{{idp_origin}}/fedcm.json",
+      clientId: "{{client_id}}",
+      loginHint: "agektmr",
+      params: { nonce: "{{nonce}}" },
+    }],
+  },
+});</code></pre>
+    </div>
+  </details>
+</div>
+
+<script type="module">
+  import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
+
+  const configURL = "{{idp_origin}}/fedcm.json";
+  const clientId = "{{client_id}}";
+  const nonce = "{{nonce}}";
+
+  for (const btn of document.querySelectorAll("[data-hint]")) {
+    btn.addEventListener("click", () => {
+      $("#login-hint-input").value = btn.dataset.hint;
+    });
+  }
+
+  async function signIn() {
+    const loginHint = $("#login-hint-input").value.trim();
+    const mode =
+      document.querySelector('input[name="mode"]:checked')?.value || "active";
+
+    try {
+      loading.start();
+      const credential = await navigator.credentials.get({
+        identity: {
+          mode,
+          providers: [{
+            configURL,
+            clientId,
+            ...(loginHint ? { loginHint } : {}),
+            params: { nonce },
+          }],
+        },
+      });
+      const user = await postJson("/verify", { token: credential.token });
+      renderSignedIn($("#profile"), user, {
+        payloadTitle: "Login Hint request:",
+        payloadData: {
+          mode,
+          loginHint: loginHint || "(none)",
+        },
+        onSignOut: () => signOutAndRedirect("You are signed out."),
+        onDisconnect: async () => {
+          try {
+            await IdentityCredential.disconnect({
+              configURL,
+              clientId,
+              accountHint: user.sub,
+            });
+            await signOutAndRedirect("You are disconnected and signed out.");
+          } catch (err) {
+            console.error(err);
+            toast(err.message || "Account disconnection failed.");
+          }
+        },
+      });
+      $("#login").classList.add("hidden");
+    } catch (err) {
+      console.error(err);
+      toast(err.message);
+    } finally {
+      loading.stop();
+    }
+  }
+
+  $("#sign-in").addEventListener("click", async () => {
+    if ("IdentityCredential" in window) {
+      await signIn();
+    } else {
+      $("#unsupported").classList.remove("hidden");
+    }
+  });
+</script>

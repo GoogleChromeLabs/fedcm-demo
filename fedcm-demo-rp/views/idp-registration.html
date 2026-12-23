@@ -1,0 +1,139 @@
+{{!--
+ Copyright 2026 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+
+ NOTE: This is not an officially supported Google product
+--}}
+<h2 class="center">FedCM RP Demo: IdP Registration API</h2>
+<p id="unsupported" class="warning hidden">
+  Your browser does not support FedCM.
+</p>
+<div id="profile" class="center"></div>
+<div id="login" class="center">
+  <p class="instructions">
+    Register <a href="{{idp_origin}}/home" target="_blank" rel="noopener noreferrer">IdP 1</a> and/or <a href="{{idp2_origin}}/home" target="_blank" rel="noopener noreferrer">IdP 2</a> and push your account from their <strong>Experimental IdP APIs</strong> section first, then click the button below to sign in without hardcoding either IdP's <code>configURL</code>.
+  </p>
+  <button id="sign-in" type="button" class="btn btn-filled">Sign in with any registered IdP</button>
+</div>
+
+<div class="accordion">
+  <details class="accordion-item" open>
+    <summary class="accordion-header">What's this demo?</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Standard FedCM requires an RP to hardcode each IdP's <code>configURL</code>. The <strong>IdP Registration API</strong> solves open federation by letting IdPs register themselves in the browser with <code>IdentityProvider.register()</code> and declare <code>federations</code> URLs in <code>fedcm.json</code>. The RP then requests <code>configURL: "any"</code> with <code>federation: "https://fedcm-demo.example/federation"</code> and accepts verified tokens from whichever registered IdP the user chooses.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">Prerequisites</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Enable <code>chrome://flags/#fedcm-idp-registration</code> (<code>FedCmIdPRegistration</code>) and <code>chrome://flags/#fedcm-lightweight-mode</code> (<code>FedCmLightweightMode</code>) in Chrome and restart the browser. Registered IdPs skip <code>accounts_endpoint</code> in Chromium and rely on pushed account metadata. If you register more than one IdP (both IdP 1 and IdP 2) with <code>mode: "active"</code>, also enable <code>chrome://flags/#fedcm-active-mode-multiple-identity-providers</code>.
+      </p>
+      <p class="instructions">
+        Then sign in on <a href="{{idp_origin}}/home" target="_blank" rel="noopener noreferrer">IdP 1 <code>/home</code></a> and/or <a href="{{idp2_origin}}/home" target="_blank" rel="noopener noreferrer">IdP 2 <code>/home</code></a>, expand <strong>Experimental IdP APIs</strong>, click <strong>Register IdP (IdentityProvider.register)</strong>, and click <strong>Push Account via Login Status API</strong>.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">How to implement</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        On the IdP, declare <code>federations</code> URLs in <code>/fedcm.json</code>, call <code>IdentityProvider.register()</code>, and push account metadata via <code>navigator.login.setStatus()</code>:
+      </p>
+      <pre><code>// IdP /fedcm.json
+{
+  "accounts_endpoint": "/auth/accounts",
+  "id_assertion_endpoint": "/auth/idtokens",
+  "federations": ["https://fedcm-demo.example/federation"]
+}
+
+// On IdP /home (requires user gesture)
+await IdentityProvider.register("{{idp_origin}}/fedcm.json");</code></pre>
+      <p class="instructions">
+        On the RP, request <code>configURL: "any"</code> with a matching <code>federation</code> URL:
+      </p>
+      <pre><code>const credential = await navigator.credentials.get({
+  identity: {
+    mode: "active",
+    providers: [{
+      configURL: "any",
+      federation: "https://fedcm-demo.example/federation",
+      clientId: "{{client_id}}",
+      params: { nonce: "{{nonce}}" },
+    }],
+  },
+});</code></pre>
+    </div>
+  </details>
+</div>
+
+<script type="module">
+  import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
+
+  const clientId = "{{client_id}}";
+  const nonce = "{{nonce}}";
+
+  async function signIn() {
+    try {
+      loading.start();
+      const credential = await navigator.credentials.get({
+        identity: {
+          mode: "active",
+          providers: [{
+            configURL: "any",
+            federation: "https://fedcm-demo.example/federation",
+            clientId,
+            params: { nonce },
+          }],
+        },
+      });
+      const user = await postJson("/verify", {
+        token: credential.token,
+        multi_idp: true,
+      });
+      renderSignedIn($("#profile"), user, {
+        onSignOut: () => signOutAndRedirect("You are signed out."),
+        onDisconnect: async () => {
+          try {
+            await IdentityCredential.disconnect({
+              configURL: `${user.iss}/fedcm.json`,
+              clientId,
+              accountHint: user.sub,
+            });
+            await signOutAndRedirect("You are disconnected and signed out.");
+          } catch (err) {
+            console.error(err);
+            toast(err.message || "Account disconnection failed.");
+          }
+        },
+      });
+      $("#login").classList.add("hidden");
+    } catch (err) {
+      console.error(err);
+      toast(err.message);
+    } finally {
+      loading.stop();
+    }
+  }
+
+  $("#sign-in").addEventListener("click", async () => {
+    if ("IdentityCredential" in window) {
+      await signIn();
+    } else {
+      $("#unsupported").classList.remove("hidden");
+    }
+  });
+</script>

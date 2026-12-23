@@ -32,17 +32,26 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const RP_ROUTES = [
   '/',
   '/active-mode',
+  '/auto-reauthn',
   '/multi-idp',
   '/multi-idp-active',
+  '/login-hint',
   '/domain-hint',
   '/domain-hint-passive',
+  '/account-labels',
+  '/context',
   '/alternative-fields',
   '/authorization',
   '/iframe',
+  '/storage-access',
   '/button',
   '/json-response',
   '/fedcm-from-autofill',
   '/metrics',
+  '/error-api',
+  '/idp-links',
+  '/idp-registration',
+  '/lightweight',
   '/menu',
 ];
 
@@ -139,7 +148,11 @@ function formatCookieHeader(jar) {
   return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
 }
 
-async function signInIdp(baseUrl, username = 'demo@example.com') {
+async function signInIdp(
+  baseUrl,
+  username = 'demo@example.com',
+  status = 'signed_in',
+) {
   const jar = new Map();
 
   const userRes = await fetch(`${baseUrl}/auth/username`, {
@@ -164,7 +177,7 @@ async function signInIdp(baseUrl, username = 'demo@example.com') {
       'X-Requested-With': 'XMLHttpRequest',
       Cookie: formatCookieHeader(jar),
     },
-    body: JSON.stringify({ password: 'demo-password', status: 'signed_in' }),
+    body: JSON.stringify({ password: 'demo-password', status }),
   });
   assert.equal(
     passRes.status,
@@ -198,13 +211,39 @@ async function getIdpAccountId(baseUrl, cookie) {
   return data.accounts[0].id;
 }
 
-async function mintIdToken(idpUrl, { cookie, origin, clientId, accountId, nonce }) {
+async function mintIdToken(
+  idpUrl,
+  {
+    cookie,
+    origin,
+    clientId,
+    accountId,
+    nonce,
+    disclosureTextShown = 'true',
+    disclosureShownFor,
+    isAutoSelected,
+  },
+) {
   const form = new URLSearchParams({
     client_id: clientId,
     account_id: accountId,
-    disclosure_text_shown: 'true',
     params: JSON.stringify({ nonce }),
   });
+  if (disclosureTextShown !== null && disclosureTextShown !== undefined) {
+    form.set('disclosure_text_shown', String(disclosureTextShown));
+  }
+  if (disclosureShownFor !== undefined) {
+    if (Array.isArray(disclosureShownFor)) {
+      for (const field of disclosureShownFor) {
+        form.append('disclosure_shown_for', field);
+      }
+    } else {
+      form.set('disclosure_shown_for', String(disclosureShownFor));
+    }
+  }
+  if (isAutoSelected !== undefined) {
+    form.set('is_auto_selected', String(isAutoSelected));
+  }
   return fetch(`${idpUrl}/auth/idtokens`, {
     method: 'POST',
     headers: {
@@ -707,17 +746,370 @@ describe('FedCM Demo API & Security Integration Tests', () => {
     }
   });
 
-  it('serves IdP /error.html?type=invalid_request with 200', async () => {
+  it('serves IdP /error.html for all 5 FedCM error codes and escapes untrusted type params', async () => {
+    const expectedTitles = [
+      ['invalid_request', 'Invalid Request'],
+      ['unauthorized_client', 'Unauthorized Client'],
+      ['access_denied', 'Access Denied'],
+      ['server_error', 'Server Error'],
+      ['temporarily_unavailable', 'Temporarily Unavailable'],
+    ];
+
     for (const [label, baseUrl] of [
       ['IDP1', idp1Url],
       ['IDP2', idp2Url],
     ]) {
-      const res = await fetch(`${baseUrl}/error.html?type=invalid_request`);
-      assert.equal(res.status, 200, `${label} /error.html?type=invalid_request`);
+      for (const [code, title] of expectedTitles) {
+        const res = await fetch(`${baseUrl}/error.html?type=${encodeURIComponent(code)}`);
+        assert.equal(res.status, 200, `${label} /error.html?type=${code}`);
+        const html = await res.text();
+        assert.ok(html.includes(title), `${label} /error.html?type=${code} missing title "${title}"`);
+        assert.ok(html.includes(code), `${label} /error.html?type=${code} missing code "${code}"`);
+      }
+
+      const xssRes = await fetch(
+        `${baseUrl}/error.html?type=${encodeURIComponent('<script>alert(1)</script>')}`,
+      );
+      assert.equal(xssRes.status, 200);
+      const xssHtml = await xssRes.text();
+      assert.ok(
+        !xssHtml.includes('<script>alert(1)</script>'),
+        `${label} /error.html must escape HTML in type parameter`,
+      );
+      assert.ok(xssHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+
+      const protoRes = await fetch(`${baseUrl}/error.html?type=toString`);
+      assert.equal(protoRes.status, 200);
+      const protoHtml = await protoRes.text();
+      assert.ok(
+        protoHtml.includes('Authentication Error'),
+        `${label} /error.html?type=toString should fall back to default error`,
+      );
     }
   });
 
-  it('serves all 14 RP routes with 200 and zero unpkg.com or mwc- references', async () => {
+  it('serves RP /error-api and returns structured FedCM Error API payloads with allowlisted CORS on POST /auth/idtokens', async () => {
+    const rpRes = await fetch(`${rpUrl}/error-api`);
+    assert.equal(rpRes.status, 200, 'RP GET /error-api should return 200');
+    const rpHtml = await rpRes.text();
+    assert.ok(!rpHtml.includes('unpkg.com'), 'RP /error-api must not reference unpkg.com');
+    assert.ok(!rpHtml.includes('mwc-'), 'RP /error-api must not contain legacy mwc- elements');
+    assert.ok(rpHtml.includes('id="error-details"'), 'RP /error-api must include #error-details');
+    assert.ok(rpHtml.includes('IdentityCredentialError'), 'RP /error-api must document IdentityCredentialError');
+
+    const errorCases = [
+      ['invalid_request', 400],
+      ['unauthorized_client', 401],
+      ['access_denied', 403],
+      ['server_error', 500],
+      ['temporarily_unavailable', 503],
+    ];
+
+    for (const [status, expectedHttpStatus] of errorCases) {
+      const testUser = `error-${status}@example.com`;
+      const idpCookie = await signInIdp(idp1Url, testUser, status);
+      const accountId = await getIdpAccountId(idp1Url, idpCookie);
+      const nonce = crypto.randomBytes(16).toString('hex');
+
+      const errRes = await mintIdToken(idp1Url, {
+        cookie: idpCookie,
+        origin: rpUrl,
+        clientId: rpUrl,
+        accountId,
+        nonce,
+      });
+
+      assert.equal(
+        errRes.status,
+        expectedHttpStatus,
+        `POST /auth/idtokens with status=${status} should return ${expectedHttpStatus}`,
+      );
+      assert.equal(errRes.headers.get('access-control-allow-origin'), rpUrl);
+      assert.equal(errRes.headers.get('access-control-allow-credentials'), 'true');
+
+      const body = await errRes.json();
+      assert.deepEqual(body, {
+        error: {
+          code: status,
+          url: `${idp1Url}/error.html?type=${encodeURIComponent(status)}`,
+        },
+      });
+
+      const accountsRes = await fetch(`${idp1Url}/auth/accounts`, {
+        headers: {
+          Cookie: idpCookie,
+          'Sec-Fetch-Dest': 'webidentity',
+        },
+      });
+      assert.equal(accountsRes.status, 200);
+      const accountsData = await accountsRes.json();
+      assert.deepEqual(
+        accountsData.accounts[0].approved_clients,
+        [],
+        `Denied assertion (${status}) must not add RP to approved_clients`,
+      );
+    }
+
+    const jsonErrCookie = await signInIdp(
+      idp1Url,
+      'error-json-access-denied@example.com',
+      'access_denied',
+    );
+    const jsonErrAccountId = await getIdpAccountId(idp1Url, jsonErrCookie);
+    const jsonErrForm = new URLSearchParams({
+      client_id: rpUrl,
+      account_id: jsonErrAccountId,
+      disclosure_text_shown: 'true',
+      params: JSON.stringify({ nonce: crypto.randomBytes(16).toString('hex') }),
+    });
+    const jsonErrRes = await fetch(`${idp1Url}/auth/id-assertion-json-response`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Sec-Fetch-Dest': 'webidentity',
+        Origin: rpUrl,
+        Cookie: jsonErrCookie,
+      },
+      body: jsonErrForm.toString(),
+    });
+    assert.equal(jsonErrRes.status, 403);
+    assert.equal(jsonErrRes.headers.get('access-control-allow-origin'), rpUrl);
+    assert.equal(jsonErrRes.headers.get('access-control-allow-credentials'), 'true');
+    assert.deepEqual(await jsonErrRes.json(), {
+      error: {
+        code: 'access_denied',
+        url: `${idp1Url}/error.html?type=access_denied`,
+      },
+    });
+    const jsonErrAccountsRes = await fetch(`${idp1Url}/auth/accounts`, {
+      headers: {
+        Cookie: jsonErrCookie,
+        'Sec-Fetch-Dest': 'webidentity',
+      },
+    });
+    assert.equal(jsonErrAccountsRes.status, 200);
+    const jsonErrAccounts = await jsonErrAccountsRes.json();
+    assert.deepEqual(
+      jsonErrAccounts.accounts[0].approved_clients,
+      [],
+      'Denied JSON assertion must not add RP to approved_clients',
+    );
+
+    const deniedCookie = await signInIdp(
+      idp1Url,
+      'error-untrusted@example.com',
+      'access_denied',
+    );
+    const deniedAccountId = await getIdpAccountId(idp1Url, deniedCookie);
+    const evilRes = await mintIdToken(idp1Url, {
+      cookie: deniedCookie,
+      origin: 'https://evil.example',
+      clientId: rpUrl,
+      accountId: deniedAccountId,
+      nonce: crypto.randomBytes(16).toString('hex'),
+    });
+    assert.ok(evilRes.status === 400 || evilRes.status === 403);
+    assert.equal(evilRes.headers.get('access-control-allow-origin'), null);
+    assert.equal(evilRes.headers.get('access-control-allow-credentials'), null);
+  });
+
+  it('returns deduplicated login_hints on GET /auth/accounts for seeded, multiple-accounts, and new accounts', async () => {
+    const fetchAccounts = async (username) => {
+      const cookie = await signInIdp(idp1Url, username);
+      const res = await fetch(`${idp1Url}/auth/accounts`, {
+        headers: {
+          Cookie: cookie,
+          'Sec-Fetch-Dest': 'webidentity',
+        },
+      });
+      assert.equal(res.status, 200);
+      const data = await res.json();
+      assert.ok(Array.isArray(data.accounts) && data.accounts.length > 0);
+      return data.accounts;
+    };
+
+    const seededAccounts = await fetchAccounts('demo@allowed-domain.example');
+    assert.deepEqual(seededAccounts[0].login_hints, [
+      'demo@allowed-domain.example',
+    ]);
+
+    const multiAccounts = await fetchAccounts('multiple-accounts');
+    assert.equal(multiAccounts.length, 3);
+    for (const account of multiAccounts) {
+      assert.ok(
+        Array.isArray(account.login_hints) && account.login_hints.length > 0,
+        `Account ${account.username} missing login_hints`,
+      );
+      assert.equal(
+        new Set(account.login_hints).size,
+        account.login_hints.length,
+        `Account ${account.username} has duplicate login_hints`,
+      );
+      assert.ok(account.login_hints.includes(account.username));
+      assert.ok(account.login_hints.includes(account.email));
+    }
+
+    const newUsername = `new-user-${crypto.randomBytes(4).toString('hex')}@example.com`;
+    const newAccounts = await fetchAccounts(newUsername);
+    assert.deepEqual(newAccounts[0].login_hints, [newUsername]);
+  });
+
+  it('echoes fedcm_meta (is_auto_selected, disclosure_shown_for) in signed ES256 JWT and passes it through RP POST /verify', async () => {
+    const rpJar = new Map();
+    const pageRes = await fetch(`${rpUrl}/auto-reauthn`);
+    assert.equal(pageRes.status, 200);
+    updateCookieJar(rpJar, pageRes);
+    const nonce = extractMetaNonce(await pageRes.text());
+    assert.ok(nonce, 'RP GET /auto-reauthn must include <meta name="nonce">');
+
+    const idpCookie = await signInIdp(idp1Url, 'demo@example.com');
+    const accountId = await getIdpAccountId(idp1Url, idpCookie);
+
+    const tokenRes = await mintIdToken(idp1Url, {
+      cookie: idpCookie,
+      origin: rpUrl,
+      clientId: rpUrl,
+      accountId,
+      nonce,
+      disclosureShownFor: 'username,tel',
+      isAutoSelected: 'true',
+    });
+    assert.equal(tokenRes.status, 200);
+    const { token } = await tokenRes.json();
+
+    const [headerB64, payloadB64, sigB64] = token.split('.');
+    const header = decodeJwtPart(headerB64);
+    const payload = decodeJwtPart(payloadB64);
+    assert.deepEqual(payload.fedcm_meta, {
+      is_auto_selected: true,
+      disclosure_shown_for: ['username', 'tel'],
+    });
+
+    const jwksRes = await fetch(`${idp1Url}/.well-known/jwks.json`);
+    const { keys } = await jwksRes.json();
+    const jwk = keys.find((k) => k.kid === header.kid);
+    assert.ok(jwk);
+    const publicKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+    assert.equal(
+      crypto.verify(
+        'sha256',
+        Buffer.from(`${headerB64}.${payloadB64}`),
+        { key: publicKey, dsaEncoding: 'ieee-p1363' },
+        Buffer.from(sigB64, 'base64url'),
+      ),
+      true,
+      'JWT with fedcm_meta must verify against IdP 1 JWKS',
+    );
+
+    const verifyRes = await fetch(`${rpUrl}/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        Cookie: formatCookieHeader(rpJar),
+      },
+      body: JSON.stringify({ token }),
+    });
+    assert.equal(verifyRes.status, 200);
+    const verified = await verifyRes.json();
+    assert.deepEqual(verified.fedcm_meta, {
+      is_auto_selected: true,
+      disclosure_shown_for: ['username', 'tel'],
+    });
+
+    // Unapproved account: invalid disclosure_shown_for tokens and missing disclosure
+    // params must be rejected (400) without mutating approved_clients; explicit
+    // suppressed disclosure (fields: []) mints minimal claims that RP POST /verify accepts.
+    const freshUsername = `fields-empty-${crypto.randomBytes(4).toString('hex')}@example.com`;
+    const freshCookie = await signInIdp(idp1Url, freshUsername);
+    const freshAccountId = await getIdpAccountId(idp1Url, freshCookie);
+
+    const bogusDisclosureRes = await mintIdToken(idp1Url, {
+      cookie: freshCookie,
+      origin: rpUrl,
+      clientId: rpUrl,
+      accountId: freshAccountId,
+      nonce,
+      disclosureTextShown: 'false',
+      disclosureShownFor: 'bogus',
+    });
+    assert.equal(bogusDisclosureRes.status, 400);
+    const bogusBody = await bogusDisclosureRes.json();
+    assert.equal(bogusBody.token, undefined);
+    const bogusAccountsRes = await fetch(`${idp1Url}/auth/accounts`, {
+      headers: {
+        Cookie: freshCookie,
+        'Sec-Fetch-Dest': 'webidentity',
+      },
+    });
+    assert.equal(bogusAccountsRes.status, 200);
+    const bogusAccounts = await bogusAccountsRes.json();
+    assert.deepEqual(
+      bogusAccounts.accounts[0].approved_clients,
+      [],
+      'Invalid disclosure_shown_for must not mutate approved_clients',
+    );
+
+    const missingDisclosureRes = await mintIdToken(idp1Url, {
+      cookie: freshCookie,
+      origin: rpUrl,
+      clientId: rpUrl,
+      accountId: freshAccountId,
+      nonce,
+      disclosureTextShown: null,
+    });
+    assert.equal(missingDisclosureRes.status, 400);
+
+    const altRpJar = new Map();
+    const altPageRes = await fetch(`${rpUrl}/alternative-fields`);
+    assert.equal(altPageRes.status, 200);
+    updateCookieJar(altRpJar, altPageRes);
+    const altNonce = extractMetaNonce(await altPageRes.text());
+    assert.ok(
+      altNonce,
+      'RP GET /alternative-fields must include <meta name="nonce">',
+    );
+
+    const suppressedRes = await mintIdToken(idp1Url, {
+      cookie: freshCookie,
+      origin: rpUrl,
+      clientId: rpUrl,
+      accountId: freshAccountId,
+      nonce: altNonce,
+      disclosureTextShown: 'false',
+      disclosureShownFor: '',
+      isAutoSelected: 'false',
+    });
+    assert.equal(suppressedRes.status, 200);
+    const suppressedBody = await suppressedRes.json();
+    const suppressedPayload = decodeJwtPart(suppressedBody.token.split('.')[1]);
+    assert.equal(suppressedPayload.sub, freshAccountId);
+    assert.equal(suppressedPayload.email, undefined);
+    assert.equal(suppressedPayload.name, undefined);
+    assert.deepEqual(suppressedPayload.fedcm_meta, {
+      is_auto_selected: false,
+      disclosure_shown_for: [],
+    });
+
+    const verifyMinimalRes = await fetch(`${rpUrl}/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        Cookie: formatCookieHeader(altRpJar),
+      },
+      body: JSON.stringify({ token: suppressedBody.token }),
+    });
+    assert.equal(verifyMinimalRes.status, 200);
+    const verifiedMinimal = await verifyMinimalRes.json();
+    assert.equal(verifiedMinimal.sub, freshAccountId);
+    assert.deepEqual(verifiedMinimal.fedcm_meta, {
+      is_auto_selected: false,
+      disclosure_shown_for: [],
+    });
+  });
+
+  it(`serves all ${RP_ROUTES.length} RP routes with 200 and zero unpkg.com or mwc- references`, async () => {
     for (const route of RP_ROUTES) {
       const res = await fetch(`${rpUrl}${route}`);
       assert.equal(res.status, 200, `RP route ${route} should return 200`);
@@ -730,6 +1122,337 @@ describe('FedCM Demo API & Security Integration Tests', () => {
         !html.includes('mwc-'),
         `RP route ${route} must not contain legacy mwc- elements`,
       );
+    }
+  });
+
+  it('serves labeled FedCM configs, emits label_hints in /auth/accounts, and serves /account-labels', async () => {
+    for (const [label, baseUrl] of [
+      ['IDP1', idp1Url],
+      ['IDP2', idp2Url],
+    ]) {
+      const wellKnownRes = await fetch(`${baseUrl}/.well-known/web-identity`);
+      assert.equal(wellKnownRes.status, 200, `${label} /.well-known/web-identity`);
+      const wellKnown = await wellKnownRes.json();
+      assert.equal(
+        wellKnown.provider_urls.length,
+        1,
+        `${label} /.well-known/web-identity must keep provider_urls at 1 entry`,
+      );
+      assert.equal(wellKnown.accounts_endpoint, '/auth/accounts');
+      assert.equal(wellKnown.login_url, '/login');
+
+      for (const [configPath, expectedLabel] of [
+        ['/fedcm-developer.json', 'developer'],
+        ['/fedcm-personal.json', 'personal'],
+      ]) {
+        const res = await fetch(`${baseUrl}${configPath}`);
+        assert.equal(res.status, 200, `${label} ${configPath}`);
+        const config = await res.json();
+        assert.equal(
+          config.account_label,
+          expectedLabel,
+          `${label} ${configPath} must declare account_label="${expectedLabel}"`,
+        );
+        assert.equal(config.accounts_endpoint, wellKnown.accounts_endpoint);
+        assert.equal(config.login_url, wellKnown.login_url);
+        assert.equal(config.supports_use_other_account, true);
+      }
+
+      const demoCookie = await signInIdp(baseUrl, 'demo@example.com');
+      const demoRes = await fetch(`${baseUrl}/auth/accounts`, {
+        headers: {
+          Cookie: demoCookie,
+          'Sec-Fetch-Dest': 'webidentity',
+        },
+      });
+      assert.equal(demoRes.status, 200);
+      const demoData = await demoRes.json();
+      assert.deepEqual(demoData.accounts[0].label_hints, ['personal']);
+
+      const multiCookie = await signInIdp(baseUrl, 'multiple-accounts');
+      const multiRes = await fetch(`${baseUrl}/auth/accounts`, {
+        headers: {
+          Cookie: multiCookie,
+          'Sec-Fetch-Dest': 'webidentity',
+        },
+      });
+      assert.equal(multiRes.status, 200);
+      const multiData = await multiRes.json();
+      const byUsername = new Map(
+        multiData.accounts.map((account) => [account.username, account]),
+      );
+      assert.equal(byUsername.get('multiple-accounts')?.label_hints, undefined);
+      assert.deepEqual(byUsername.get('agektmr')?.label_hints, ['developer']);
+      assert.deepEqual(byUsername.get('john.doe')?.label_hints, [
+        'personal',
+        'developer',
+      ]);
+    }
+
+    const hhjsCookie = await signInIdp(idp1Url, 'hhjs@example.com');
+    const hhjsRes = await fetch(`${idp1Url}/auth/accounts`, {
+      headers: {
+        Cookie: hhjsCookie,
+        'Sec-Fetch-Dest': 'webidentity',
+      },
+    });
+    assert.equal(hhjsRes.status, 200);
+    const hhjsData = await hhjsRes.json();
+    assert.deepEqual(hhjsData.accounts[0].label_hints, ['developer']);
+
+    const pageRes = await fetch(`${rpUrl}/account-labels`);
+    assert.equal(pageRes.status, 200, 'RP GET /account-labels should return 200');
+    const html = await pageRes.text();
+    assert.match(html, /FedCM RP Demo: Custom Account Labels/);
+    assert.match(html, /fedcm-developer\.json/);
+    assert.match(html, /fedcm-personal\.json/);
+  });
+
+  it('serves /storage-access on RP, /iframe-storage-access with CSP frame-ancestors, and /auth/status on IdP 1', async () => {
+    const rpRes = await fetch(`${rpUrl}/storage-access`);
+    assert.equal(rpRes.status, 200, 'RP GET /storage-access should return 200');
+    const rpHtml = await rpRes.text();
+    assert.ok(
+      extractMetaNonce(rpHtml),
+      'RP GET /storage-access must include <meta name="nonce">',
+    );
+    assert.ok(
+      rpHtml.includes(`${idp1Url}/iframe-storage-access`),
+      'RP GET /storage-access must embed IdP 1 /iframe-storage-access iframe',
+    );
+
+    const iframeRes = await fetch(`${idp1Url}/iframe-storage-access`);
+    assert.equal(
+      iframeRes.status,
+      200,
+      'IdP 1 GET /iframe-storage-access should return 200',
+    );
+    const csp = iframeRes.headers.get('content-security-policy') || '';
+    assert.ok(
+      csp.includes(`frame-ancestors ${rpUrl}`),
+      `Expected CSP frame-ancestors ${rpUrl}, got "${csp}"`,
+    );
+    const nonceMatch = csp.match(/'nonce-([^']+)'/);
+    assert.ok(nonceMatch, `Expected script-src CSP nonce in "${csp}"`);
+    const iframeHtml = await iframeRes.text();
+    assert.ok(
+      iframeHtml.includes(`nonce="${nonceMatch[1]}"`),
+      'IdP 1 /iframe-storage-access inline script must match CSP nonce',
+    );
+    assert.ok(
+      !iframeHtml.includes('{{'),
+      'IdP 1 /iframe-storage-access must not contain uninterpolated templates',
+    );
+
+    const noHeaderStatusRes = await fetch(`${idp1Url}/auth/status`);
+    assert.equal(
+      noHeaderStatusRes.status,
+      400,
+      'GET /auth/status without X-Requested-With should return 400',
+    );
+
+    const crossSiteStatusRes = await fetch(`${idp1Url}/auth/status`, {
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        'Sec-Fetch-Site': 'cross-site',
+      },
+    });
+    assert.equal(
+      crossSiteStatusRes.status,
+      403,
+      'GET /auth/status with Sec-Fetch-Site: cross-site should return 403',
+    );
+
+    const unauthRes = await fetch(`${idp1Url}/auth/status`, {
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+    });
+    assert.equal(unauthRes.status, 200);
+    assert.equal(unauthRes.headers.get('cache-control'), 'no-store');
+    const unauthBody = await unauthRes.json();
+    assert.deepEqual(unauthBody, { signedIn: false, username: null });
+
+    const idpCookie = await signInIdp(idp1Url, 'demo@example.com');
+    const authRes = await fetch(`${idp1Url}/auth/status`, {
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        Cookie: idpCookie,
+      },
+    });
+    assert.equal(authRes.status, 200);
+    const authBody = await authRes.json();
+    assert.deepEqual(authBody, {
+      signedIn: true,
+      username: 'demo@example.com',
+    });
+  });
+
+  it('exposes federations in /fedcm.json, IdP links in well-known, renders flagged RP demos, and safely renders IdP /home experimental controls', async () => {
+    const expectedSeedByRole = [
+      { label: 'IDP1', baseUrl: idp1Url, id: 'idp1-elisa-beckett', name: 'Elisa Beckett' },
+      { label: 'IDP2', baseUrl: idp2Url, id: 'idp2-alex-rivera', name: 'Alex Rivera' },
+    ];
+
+    for (const { label, baseUrl, id, name } of expectedSeedByRole) {
+      const wellKnownRes = await fetch(`${baseUrl}/.well-known/web-identity`);
+      assert.equal(wellKnownRes.status, 200, `${label} /.well-known/web-identity`);
+      const wellKnown = await wellKnownRes.json();
+      assert.equal(
+        wellKnown.privacy_policy_url,
+        `${baseUrl}/privacy_policy.html`,
+        `${label} /.well-known/web-identity missing privacy_policy_url`,
+      );
+      assert.equal(
+        wellKnown.terms_of_service_url,
+        `${baseUrl}/terms_of_service.html`,
+        `${label} /.well-known/web-identity missing terms_of_service_url`,
+      );
+      assert.equal(
+        wellKnown.account_management_url,
+        `${baseUrl}/home`,
+        `${label} /.well-known/web-identity missing account_management_url`,
+      );
+
+      const configRes = await fetch(`${baseUrl}/fedcm.json`);
+      assert.equal(configRes.status, 200, `${label} /fedcm.json`);
+      const config = await configRes.json();
+      assert.deepEqual(
+        config.federations,
+        ['https://fedcm-demo.example/federation'],
+        `${label} /fedcm.json must include federations: ["https://fedcm-demo.example/federation"]`,
+      );
+
+      const cookie = await signInIdp(baseUrl);
+      const homeRes = await fetch(`${baseUrl}/home`, {
+        headers: { Cookie: cookie },
+      });
+      assert.equal(homeRes.status, 200, `${label} /home`);
+      const homeHtml = await homeRes.text();
+      assert.ok(!homeHtml.includes('{{'), `${label} /home has uninterpolated template`);
+      assert.ok(homeHtml.includes('id="register-idp"'), `${label} /home missing #register-idp`);
+      assert.ok(homeHtml.includes('id="unregister-idp"'), `${label} /home missing #unregister-idp`);
+      assert.ok(homeHtml.includes('id="push-accounts"'), `${label} /home missing #push-accounts`);
+      assert.ok(
+        homeHtml.includes(`data-account-id="${id}"`),
+        `${label} /home missing data-account-id`,
+      );
+      assert.ok(
+        homeHtml.includes(`data-account-name="${name}"`),
+        `${label} /home missing data-account-name`,
+      );
+      assert.ok(
+        homeHtml.includes('data-account-email="demo@example.com"'),
+        `${label} /home missing data-account-email`,
+      );
+      assert.ok(
+        homeHtml.includes('data-account-picture="https://'),
+        `${label} /home missing data-account-picture`,
+      );
+
+      const cspHeader = homeRes.headers.get('content-security-policy') || '';
+      const nonceMatch = homeHtml.match(/<script\b[^>]*\bnonce="([^"]+)"/i);
+      assert.ok(nonceMatch, `${label} /home missing script nonce attribute`);
+      assert.ok(
+        cspHeader.includes(`'nonce-${nonceMatch[1]}'`),
+        `${label} /home script nonce must match Content-Security-Policy header`,
+      );
+
+      const scriptMatch = homeHtml.match(/<script\b[^>]*>([\s\S]*?)<\/script>/i);
+      assert.ok(scriptMatch, `${label} /home missing module script`);
+      const scriptBody = scriptMatch[1];
+      assert.ok(
+        !scriptBody.includes(id) &&
+          !scriptBody.includes(name) &&
+          !scriptBody.includes('demo@example.com'),
+        `${label} /home script must read user metadata from data-* attributes instead of interpolating`,
+      );
+
+      const xssCookie = await signInIdp(baseUrl, 'xss-check@example.com');
+      const xssPayloadUrl =
+        'https://example.com/avatar.png?q="><script>alert(1)</script>';
+      const updateRes = await fetch(`${baseUrl}/auth/account`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          Cookie: xssCookie,
+        },
+        body: JSON.stringify({
+          status: 'signed_in',
+          given_name: 'Xss',
+          family_name: 'Check',
+          picture: xssPayloadUrl,
+        }),
+      });
+      assert.equal(updateRes.status, 200, `${label} /auth/account update failed`);
+
+      const xssHomeRes = await fetch(`${baseUrl}/home`, {
+        headers: { Cookie: xssCookie },
+      });
+      assert.equal(xssHomeRes.status, 200, `${label} /home (xss user)`);
+      const xssHomeHtml = await xssHomeRes.text();
+      assert.ok(
+        !xssHomeHtml.includes('<script>alert(1)</script>'),
+        `${label} /home must escape HTML in data-account-picture`,
+      );
+      assert.ok(
+        !xssHomeHtml.includes('"><script>'),
+        `${label} /home must prevent attribute breakout`,
+      );
+      assert.ok(
+        xssHomeHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;'),
+        `${label} /home expected escaped picture attribute value`,
+      );
+    }
+
+    const demoChecks = [
+      {
+        route: '/idp-links',
+        mustInclude: [
+          'FedCM RP Demo: IdP Links',
+          'id="sign-in"',
+          'id="disconnect-first"',
+          'chrome://flags/#fedcm-idp-links',
+          'account_management_url',
+        ],
+      },
+      {
+        route: '/idp-registration',
+        mustInclude: [
+          'FedCM RP Demo: IdP Registration API',
+          'id="sign-in"',
+          'configURL: "any"',
+          'federation: "https://fedcm-demo.example/federation"',
+          'multi_idp: true',
+          'FedCmIdPRegistration',
+          'chrome://flags/#fedcm-lightweight-mode',
+          'chrome://flags/#fedcm-active-mode-multiple-identity-providers',
+        ],
+      },
+      {
+        route: '/lightweight',
+        mustInclude: [
+          'FedCM RP Demo: Lightweight FedCM (Accounts Push)',
+          'id="sign-in"',
+          'navigator.login.setStatus',
+          'FedCmLightweightMode',
+        ],
+      },
+    ];
+
+    for (const { route, mustInclude } of demoChecks) {
+      const res = await fetch(`${rpUrl}${route}`);
+      assert.equal(res.status, 200, `RP ${route} should return 200`);
+      const html = await res.text();
+      assert.ok(extractMetaNonce(html), `RP ${route} must include <meta name="nonce">`);
+      assert.ok(!html.includes('{{'), `RP ${route} contains uninterpolated template`);
+      for (const token of mustInclude) {
+        assert.ok(
+          html.includes(token),
+          `RP ${route} missing expected content: ${token}`,
+        );
+      }
     }
   });
 });

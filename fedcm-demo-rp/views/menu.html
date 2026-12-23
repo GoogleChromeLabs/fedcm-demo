@@ -22,6 +22,7 @@
   <ul class="menu-list">
     <li><a href="/"><span>Passive Mode</span><span class="menu-desc">Automatic widget on page load</span></a></li>
     <li><a href="/active-mode"><span>Active Mode</span><span class="menu-desc">Button-triggered modal flow</span></a></li>
+    <li><a href="/auto-reauthn"><span>Auto-Reauthentication &amp; Mediation</span><span class="menu-desc">optional / silent / required modes</span></a></li>
     <li><a href="/multi-idp"><span>Multiple Identity Providers (Passive)</span><span class="menu-desc">IdP 1 &amp; IdP 2 together</span></a></li>
     <li><a href="/multi-idp-active"><span>Multiple Identity Providers (Active)</span><span class="menu-desc">Button-triggered multi-IdP</span></a></li>
   </ul>
@@ -30,9 +31,12 @@
 <nav class="menu-section" aria-label="Filtering and customization demos">
   <h3>Filtering &amp; Customization</h3>
   <ul class="menu-list">
+    <li><a href="/login-hint"><span>Login Hint</span><span class="menu-desc">Filter accounts by loginHint</span></a></li>
     <li><a href="/domain-hint"><span>Domain Hint (Active)</span><span class="menu-desc">Filter accounts by domain</span></a></li>
     <li><a href="/domain-hint-passive"><span>Domain Hint (Passive)</span><span class="menu-desc">Passive domain filtering</span></a></li>
-    <li><a href="/alternative-fields"><span>Alternative Fields</span><span class="menu-desc">Request username &amp; tel</span></a></li>
+    <li><a href="/account-labels"><span>Custom Account Labels</span><span class="menu-desc">Filter by configURL &amp; label_hints</span></a></li>
+    <li><a href="/context"><span>RP Context Strings</span><span class="menu-desc">signin, signup, use, continue</span></a></li>
+    <li><a href="/alternative-fields"><span>Alternative Fields</span><span class="menu-desc">Interactive Fields API &amp; disclosure</span></a></li>
     <li><a href="/button"><span>Personalized Sign-In Button</span><span class="menu-desc">IdentityProvider.getUserInfo()</span></a></li>
   </ul>
 </nav>
@@ -42,9 +46,14 @@
   <ul class="menu-list">
     <li><a href="/authorization"><span>Authorization (Continuation API)</span><span class="menu-desc">IdP continue_on pop-up</span></a></li>
     <li><a href="/iframe"><span>FedCM in Cross-Origin Iframe</span><span class="menu-desc">Permissions Policy delegation</span></a></li>
+    <li><a href="/storage-access"><span>Storage Access API</span><span class="menu-desc">FedCM trust signal for SAA</span></a></li>
     <li><a href="/json-response"><span>JSON Response in ID Assertion</span><span class="menu-desc">Structured token object</span></a></li>
     <li><a href="/fedcm-from-autofill"><span>FedCM from Autofill</span><span class="menu-desc">Conditional mediation</span></a></li>
     <li><a href="/metrics"><span>FedCM Metrics Endpoint</span><span class="menu-desc">Browser metrics reporting</span></a></li>
+    <li><a href="/error-api"><span>Error API</span><span class="menu-desc">IdentityCredentialError.error &amp; error UI</span></a></li>
+    <li><a href="/idp-links"><span>IdP Links</span><span class="menu-desc">IdP policy &amp; account links in UI</span></a></li>
+    <li><a href="/idp-registration"><span>IdP Registration API</span><span class="menu-desc">Open federation via configURL: "any"</span></a></li>
+    <li><a href="/lightweight"><span>Lightweight FedCM (Accounts Push)</span><span class="menu-desc">Push accounts via Login Status API</span></a></li>
   </ul>
 </nav>
 

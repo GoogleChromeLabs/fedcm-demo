@@ -1,0 +1,135 @@
+{{!--
+ Copyright 2026 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+
+ NOTE: This is not an officially supported Google product
+--}}
+<h2 class="center">FedCM RP Demo: IdP Links</h2>
+<p id="unsupported" class="warning hidden">
+  Your browser does not support FedCM.
+</p>
+<div id="profile" class="center"></div>
+<div id="login" class="center">
+  <p class="instructions">
+    Click the button below to trigger active-mode FedCM against <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> and inspect the Identity Provider links shown in the first-time sign-up disclosure UI.
+  </p>
+  <button id="sign-in" type="button" class="btn btn-filled">Sign in with IdP</button>
+  <p id="disconnect-first" class="instructions">
+    <strong>Disconnect first to see the disclosure UI:</strong> <code>demo@example.com</code> is pre-approved for this RP, so returning sign-ins skip disclosure text. Either sign in once and click <strong>Disconnect</strong>, or sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> with an unapproved account (such as <code>hhjs@example.com</code>) so Chrome displays the first-time sign-up dialog with <code>privacy_policy_url</code>, <code>terms_of_service_url</code>, and <code>account_management_url</code> from <code>/.well-known/web-identity</code>.
+  </p>
+</div>
+
+<div class="accordion">
+  <details class="accordion-item" open>
+    <summary class="accordion-header">What's this demo?</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Demonstrates FedCM <strong>IdP Links</strong>, which lets an Identity Provider publish links to its own privacy policy, terms of service, and account management page in <code>/.well-known/web-identity</code> so the browser can surface them directly in the first-time sign-up disclosure UI alongside RP links.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">Prerequisites</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Enable <code>chrome://flags/#fedcm-idp-links</code> in Chrome and restart the browser. Sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> with an account that is not yet approved for this RP (or disconnect first after signing in once) to trigger the disclosure UI.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">How to implement</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Publish <code>privacy_policy_url</code>, <code>terms_of_service_url</code>, and <code>account_management_url</code> in the IdP's <code>/.well-known/web-identity</code> response:
+      </p>
+      <pre><code>// {{idp_origin}}/.well-known/web-identity
+{
+  "provider_urls": ["{{idp_origin}}/fedcm.json"],
+  "accounts_endpoint": "/auth/accounts",
+  "login_url": "/login",
+  "privacy_policy_url": "{{idp_origin}}/privacy_policy.html",
+  "terms_of_service_url": "{{idp_origin}}/terms_of_service.html",
+  "account_management_url": "{{idp_origin}}/home"
+}</code></pre>
+      <p class="instructions">
+        On the RP side, trigger a standard active-mode FedCM request:
+      </p>
+      <pre><code>const credential = await navigator.credentials.get({
+  identity: {
+    mode: "active",
+    providers: [{
+      configURL: "{{idp_origin}}/fedcm.json",
+      clientId: "{{client_id}}",
+      params: { nonce: "{{nonce}}" },
+    }],
+  },
+});</code></pre>
+    </div>
+  </details>
+</div>
+
+<script type="module">
+  import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
+
+  const configURL = "{{idp_origin}}/fedcm.json";
+  const clientId = "{{client_id}}";
+  const nonce = "{{nonce}}";
+
+  async function signIn() {
+    try {
+      loading.start();
+      const credential = await navigator.credentials.get({
+        identity: {
+          mode: "active",
+          providers: [{
+            configURL,
+            clientId,
+            params: { nonce },
+          }],
+        },
+      });
+      const user = await postJson("/verify", { token: credential.token });
+      renderSignedIn($("#profile"), user, {
+        onSignOut: () => signOutAndRedirect("You are signed out."),
+        onDisconnect: async () => {
+          try {
+            await IdentityCredential.disconnect({
+              configURL,
+              clientId,
+              accountHint: user.sub,
+            });
+            await signOutAndRedirect("You are disconnected and signed out.");
+          } catch (err) {
+            console.error(err);
+            toast(err.message || "Account disconnection failed.");
+          }
+        },
+      });
+      $("#login").classList.add("hidden");
+    } catch (err) {
+      console.error(err);
+      toast(err.message);
+    } finally {
+      loading.stop();
+    }
+  }
+
+  $("#sign-in").addEventListener("click", async () => {
+    if ("IdentityCredential" in window) {
+      await signIn();
+    } else {
+      $("#unsupported").classList.remove("hidden");
+    }
+  });
+</script>

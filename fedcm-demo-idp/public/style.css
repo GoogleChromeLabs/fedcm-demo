@@ -138,6 +138,40 @@ main.content {
   gap: 12px;
 }
 
+.status-list {
+  width: 100%;
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--surface-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 12px;
+  font-size: 0.9rem;
+}
+
+.status-list dt {
+  font-weight: 600;
+  color: var(--muted-text-color);
+}
+
+.status-list dd {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  word-break: break-word;
+}
+
+.status-ok {
+  color: #137333;
+  font-weight: 600;
+}
+
+.status-error {
+  color: var(--danger-color);
+  font-weight: 600;
+}
+
 h2 {
   margin: 0 0 16px;
   text-align: center;
@@ -351,4 +385,74 @@ h2 {
 
 #snackbar.show {
   visibility: visible;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  background: #f1f3f4;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+
+.accordion-item {
+  width: 100%;
+  margin-top: 20px;
+  background: var(--surface-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  overflow: hidden;
+  text-align: left;
+}
+
+.accordion-header {
+  padding: 14px 16px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  user-select: none;
+  color: var(--text-color);
+}
+
+.accordion-header:hover {
+  background-color: #f8f9fa;
+}
+
+.accordion-header:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: -2px;
+}
+
+.accordion-content {
+  padding: 0 16px 16px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.experimental-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+}
+
+.experimental-group + .experimental-group {
+  border-top: 1px solid var(--border-color);
+}
+
+.experimental-group h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.experimental-group .instructions {
+  text-align: left;
+}
+
+.experimental-group .actions {
+  justify-content: flex-start;
+  margin-top: 4px;
 }

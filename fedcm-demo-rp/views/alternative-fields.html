@@ -22,9 +22,44 @@
 <div id="profile" class="center"></div>
 <div id="login" class="center">
   <p class="instructions">
-    This page requests <code>username</code> and <code>tel</code> instead of the default <code>name</code>, <code>email</code>, and <code>picture</code> fields. If you don't see a prompt, sign in on IdP 1 first.
+    Choose which profile attributes to request via <code>provider.fields</code> and click Sign in. To see the disclosure text update for a first-time sign-in, click <strong>Disconnect</strong> after signing in (or use an unapproved account on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a>).
   </p>
-  <a id="idp" class="btn btn-filled" href="{{idp_origin}}">Go to the IdP and Sign in</a>
+
+  <div class="demo-controls">
+    <fieldset class="option-group">
+      <legend>Requested Fields (<code>provider.fields</code>)</legend>
+      <div class="option-list">
+        <label class="option-item">
+          <input type="checkbox" name="field" value="name" />
+          <code>name</code>
+        </label>
+        <label class="option-item">
+          <input type="checkbox" name="field" value="email" />
+          <code>email</code>
+        </label>
+        <label class="option-item">
+          <input type="checkbox" name="field" value="picture" />
+          <code>picture</code>
+        </label>
+        <label class="option-item">
+          <input type="checkbox" name="field" value="username" checked />
+          <code>username</code>
+        </label>
+        <label class="option-item">
+          <input type="checkbox" name="field" value="tel" checked />
+          <code>tel</code>
+        </label>
+      </div>
+    </fieldset>
+
+    <div class="preset-row" role="group" aria-label="Field presets">
+      <button type="button" class="btn btn-outlined btn-sm" data-preset="username,tel">Username &amp; Tel</button>
+      <button type="button" class="btn btn-outlined btn-sm" data-preset="name,email,picture">Default (name, email, picture)</button>
+      <button type="button" class="btn btn-outlined btn-sm" data-preset="">Empty fields: [] (suppress disclosure)</button>
+    </div>
+  </div>
+
+  <button id="sign-in" type="button" class="btn btn-filled">Sign in with IdP</button>
 </div>
 
 <div class="accordion">
@@ -32,7 +67,7 @@
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
       <p class="instructions">
-        With the <code>fields</code> parameter, an RP specifies which identity attributes it needs so the browser displays accurate disclosure text and allows non-email identifiers like usernames or phone numbers.
+        With the Fields API (<code>provider.fields</code>), an RP specifies which identity attributes it needs so the browser displays matching disclosure text, supports non-email identifiers like <code>username</code> and <code>tel</code>, or suppresses disclosure entirely when passing an empty array (<code>fields: []</code>). After sign-in, this page displays the <code>disclosure_shown_for</code> value received by the IdP.
       </p>
     </div>
   </details>
@@ -40,7 +75,7 @@
     <summary class="accordion-header">Prerequisites</summary>
     <div class="accordion-content">
       <p class="instructions">
-        Use Chrome 138+ and sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> with an account that has not yet been approved for this RP (or disconnect first to view the disclosure UI).
+        Use Chrome 138+ and sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> with an account that has not yet been approved for this RP (or click <strong>Disconnect</strong> after signing in with <code>demo@example.com</code>, which includes <code>tel</code> and <code>username</code>, to inspect the disclosure UI).
       </p>
     </div>
   </details>
@@ -48,10 +83,11 @@
     <summary class="accordion-header">How to implement</summary>
     <div class="accordion-content">
       <p class="instructions">
-        Pass a <code>fields</code> array on the provider entry in <code>navigator.credentials.get()</code>:
+        Pass a <code>fields</code> array on the provider entry in <code>navigator.credentials.get()</code> (use <code>fields: []</code> to suppress disclosure text):
       </p>
       <pre><code>const credential = await navigator.credentials.get({
   identity: {
+    mode: "active",
     providers: [{
       configURL: "{{idp_origin}}/fedcm.json",
       clientId: "{{client_id}}",
@@ -71,21 +107,44 @@
   const clientId = "{{client_id}}";
   const nonce = "{{nonce}}";
 
+  for (const btn of document.querySelectorAll("[data-preset]")) {
+    btn.addEventListener("click", () => {
+      const selected = new Set(
+        btn.dataset.preset.split(",").filter(Boolean)
+      );
+      for (const checkbox of document.querySelectorAll('input[name="field"]')) {
+        checkbox.checked = selected.has(checkbox.value);
+      }
+    });
+  }
+
   async function signIn() {
+    const fields = Array.from(
+      document.querySelectorAll('input[name="field"]:checked'),
+      (input) => input.value
+    );
+
     try {
       loading.start();
       const credential = await navigator.credentials.get({
         identity: {
+          mode: "active",
           providers: [{
             configURL,
             clientId,
-            fields: ["username", "tel"],
+            fields,
             params: { nonce },
           }],
         },
       });
       const user = await postJson("/verify", { token: credential.token });
       renderSignedIn($("#profile"), user, {
+        payloadTitle: "Fields API disclosure metadata:",
+        payloadData: {
+          requested_fields: fields,
+          "fedcm_meta.disclosure_shown_for":
+            user.fedcm_meta?.disclosure_shown_for ?? [],
+        },
         onSignOut: () => signOutAndRedirect("You are signed out."),
         onDisconnect: async () => {
           try {
@@ -110,9 +169,11 @@
     }
   }
 
-  if ("IdentityCredential" in window) {
-    await signIn();
-  } else {
-    $("#unsupported").classList.remove("hidden");
-  }
+  $("#sign-in").addEventListener("click", async () => {
+    if ("IdentityCredential" in window) {
+      await signIn();
+    } else {
+      $("#unsupported").classList.remove("hidden");
+    }
+  });
 </script>

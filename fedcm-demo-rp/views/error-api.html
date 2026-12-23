@@ -1,0 +1,236 @@
+{{!--
+ Copyright 2026 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+
+ NOTE: This is not an officially supported Google product
+--}}
+<h2 class="center">FedCM RP Demo: Error API</h2>
+<p id="unsupported" class="warning hidden">
+  Your browser does not support FedCM.
+</p>
+<div id="profile" class="center"></div>
+<section id="error-details" class="error-card hidden" aria-live="polite"></section>
+<div id="login" class="center">
+  <p class="instructions">
+    Sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> and set your account status on <code>/reauth</code> or <a href="{{idp_origin}}/home" target="_blank" rel="noopener noreferrer"><code>/home</code></a> to one of the five Error API states: <code>invalid_request</code>, <code>unauthorized_client</code>, <code>access_denied</code>, <code>server_error</code>, or <code>temporarily_unavailable</code>.
+  </p>
+  <p class="instructions">
+    Then click the button below to trigger active-mode FedCM and inspect Chrome's native Error API dialog and the caught <code>IdentityCredentialError</code> object.
+  </p>
+  <button id="sign-in" type="button" class="btn btn-filled">Sign in with IdP</button>
+</div>
+
+<div class="accordion">
+  <details class="accordion-item" open>
+    <summary class="accordion-header">What's this demo?</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        When an Identity Provider's <code>id_assertion_endpoint</code> cannot issue a token, it can return a structured <code>error</code> object containing a <code>code</code> and an optional same-site <code>url</code>. Chrome displays a native error dialog tailored to standard OAuth 2.0 error codes (<code>invalid_request</code>, <code>unauthorized_client</code>, <code>access_denied</code>, <code>server_error</code>, <code>temporarily_unavailable</code>), surfaces a <strong>More details</strong> action when <code>url</code> is present, and rejects <code>navigator.credentials.get()</code> with an <code>IdentityCredentialError</code>.
+      </p>
+      <p class="instructions">
+        In Chrome 143, <code>IdentityCredentialError.code</code> was renamed to <code>IdentityCredentialError.error</code> to avoid colliding with <code>DOMException.code</code>; the legacy <code>.code</code> attribute is removed in Chrome 145.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">Prerequisites</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Use Chrome 120+ for the FedCM Error API (Chrome 143+ for <code>IdentityCredentialError.error</code>; Chrome 145 removes legacy <code>.code</code>). Sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> and select one of the error account statuses on <code>/reauth</code> or <a href="{{idp_origin}}/home" target="_blank" rel="noopener noreferrer"><code>/home</code></a>.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">How to implement</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        On the IdP, return an <code>error</code> object from <code>id_assertion_endpoint</code> with allowlisted FedCM CORS headers:
+      </p>
+      <pre><code>{
+  "error": {
+    "code": "access_denied",
+    "url": "{{idp_origin}}/error.html?type=access_denied"
+  }
+}</code></pre>
+      <p class="instructions">
+        On the RP, catch <code>IdentityCredentialError</code> and read <code>e.error</code> (falling back to string <code>e.code</code> only on older browsers before Chrome 143):
+      </p>
+      <pre><code>try {
+  const credential = await navigator.credentials.get({
+    identity: {
+      mode: "active",
+      providers: [{
+        configURL: "{{idp_origin}}/fedcm.json",
+        clientId: "{{client_id}}",
+        params: { nonce: "{{nonce}}" },
+      }],
+    },
+  });
+} catch (e) {
+  // Prefer e.error (Chrome 143+); legacy e.code is removed in Chrome 145.
+  const errorCode =
+    e.error !== undefined ? e.error : typeof e.code === "string" ? e.code : "";
+  console.error(e.name, errorCode, e.url, e.message);
+}</code></pre>
+    </div>
+  </details>
+</div>
+
+<script type="module">
+  import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
+
+  const configURL = "{{idp_origin}}/fedcm.json";
+  const clientId = "{{client_id}}";
+  const nonce = "{{nonce}}";
+
+  function parseSafeErrorUrl(raw) {
+    if (typeof raw !== "string" || !raw || /[\u0000-\u001F\u007F]/.test(raw)) {
+      return null;
+    }
+    try {
+      const parsed = new URL(raw);
+      return parsed.protocol === "https:" || parsed.protocol === "http:"
+        ? parsed.toString()
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function appendErrorRow(list, label, valueNode, noteText = "") {
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    dd.appendChild(valueNode);
+    if (noteText) {
+      const note = document.createElement("span");
+      note.className = "error-note";
+      note.textContent = noteText;
+      dd.appendChild(note);
+    }
+    list.append(dt, dd);
+  }
+
+  function renderErrorDetails(container, err) {
+    container.replaceChildren();
+
+    const heading = document.createElement("h3");
+    heading.className = "error-card-title";
+    heading.textContent =
+      err?.name === "IdentityCredentialError"
+        ? "IdentityCredentialError Caught"
+        : "FedCM Error Caught";
+    container.appendChild(heading);
+
+    const list = document.createElement("dl");
+    list.className = "error-list";
+
+    const nameCode = document.createElement("code");
+    nameCode.textContent = err?.name || "Error";
+    appendErrorRow(list, "e.name", nameCode);
+
+    // Read e.error first (Chrome 143+); only fall back to string e.code when
+    // e.error is undefined so Chrome 143+ does not log a deprecation warning.
+    const hasStandardError = err != null && err.error !== undefined;
+    const hasLegacyCode = !hasStandardError && typeof err?.code === "string";
+    const errorCode = hasStandardError
+      ? err.error
+      : hasLegacyCode
+        ? err.code
+        : "";
+
+    const errorValue = document.createElement("code");
+    errorValue.textContent = errorCode || "(none)";
+    const errorNote = hasStandardError
+      ? "Standard IdentityCredentialError.error property (renamed from .code in Chrome 143; legacy .code removed in Chrome 145)."
+      : hasLegacyCode
+        ? "Fallback read from legacy IdentityCredentialError.code (renamed to .error in Chrome 143; removed in Chrome 145)."
+        : "Renamed from .code to .error in Chrome 143 (legacy .code removed in Chrome 145); no FedCM error code was set on this exception.";
+    appendErrorRow(list, hasLegacyCode ? "e.error / e.code" : "e.error", errorValue, errorNote);
+
+    const rawUrl = typeof err?.url === "string" ? err.url : "";
+    const safeUrl = parseSafeErrorUrl(rawUrl);
+    if (safeUrl) {
+      const link = document.createElement("a");
+      link.href = safeUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = safeUrl;
+      appendErrorRow(list, "e.url", link);
+    } else {
+      const urlText = document.createElement("span");
+      urlText.textContent = rawUrl ? "(blocked invalid or non-http(s) URL)" : "(none)";
+      appendErrorRow(list, "e.url", urlText);
+    }
+
+    const messageText = document.createElement("span");
+    messageText.textContent = err?.message || "(none)";
+    appendErrorRow(list, "e.message", messageText);
+
+    container.appendChild(list);
+    container.classList.remove("hidden");
+  }
+
+  async function signIn() {
+    const errorCard = $("#error-details");
+    errorCard.classList.add("hidden");
+    errorCard.replaceChildren();
+
+    try {
+      loading.start();
+      const credential = await navigator.credentials.get({
+        identity: {
+          mode: "active",
+          providers: [{
+            configURL,
+            clientId,
+            params: { nonce },
+          }],
+        },
+      });
+      const user = await postJson("/verify", { token: credential.token });
+      renderSignedIn($("#profile"), user, {
+        onSignOut: () => signOutAndRedirect("You are signed out."),
+        onDisconnect: async () => {
+          try {
+            await IdentityCredential.disconnect({
+              configURL,
+              clientId,
+              accountHint: user.sub,
+            });
+            await signOutAndRedirect("You are disconnected and signed out.");
+          } catch (err) {
+            console.error(err);
+            toast(err.message || "Account disconnection failed.");
+          }
+        },
+      });
+      $("#login").classList.add("hidden");
+    } catch (err) {
+      console.error(err);
+      renderErrorDetails(errorCard, err);
+      toast(err?.message || "FedCM authentication failed.");
+    } finally {
+      loading.stop();
+    }
+  }
+
+  $("#sign-in").addEventListener("click", async () => {
+    if ("IdentityCredential" in window) {
+      await signIn();
+    } else {
+      $("#unsupported").classList.remove("hidden");
+    }
+  });
+</script>

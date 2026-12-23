@@ -31,6 +31,14 @@ const {
 const USERNAME_REGEX = /^[a-zA-Z0-9._@+-]{1,128}$/;
 const NAME_REGEX = /^[0-9a-zA-Z_-]{1,12}$/;
 
+const ERROR_STATUS_CODES = Object.freeze({
+  invalid_request: 400,
+  unauthorized_client: 401,
+  access_denied: 403,
+  server_error: 500,
+  temporarily_unavailable: 503,
+});
+
 function isValidPictureUrl(value) {
   if (typeof value !== "string" || value.length === 0 || value.length > 2048) {
     return false;
@@ -77,16 +85,24 @@ function formatFedcmAccount(user) {
     account.tel = user.tel;
   }
 
-  if (Array.isArray(user.login_hints) && user.login_hints.length > 0) {
-    account.login_hints = user.login_hints;
-  } else {
-    account.login_hints = [user.username];
-  }
+  const loginHintCandidates = [
+    ...(Array.isArray(user.login_hints) ? user.login_hints : []),
+    user.username,
+    user.email,
+  ]
+    .filter((hint) => typeof hint === "string")
+    .map((hint) => hint.trim())
+    .filter(Boolean);
+  account.login_hints = [...new Set(loginHintCandidates)];
 
   if (Array.isArray(user.domain_hints) && user.domain_hints.length > 0) {
     account.domain_hints = user.domain_hints;
   } else if (user.username.includes("@allowed-domain.example")) {
     account.domain_hints = ["allowed-domain.example"];
+  }
+
+  if (Array.isArray(user.label_hints) && user.label_hints.length > 0) {
+    account.label_hints = user.label_hints;
   }
 
   return account;
@@ -101,6 +117,55 @@ function parseOriginHeader(originHeader) {
   } catch {
     return null;
   }
+}
+
+const ALLOWED_DISCLOSURE_FIELDS = new Set([
+  "name",
+  "email",
+  "picture",
+  "username",
+  "tel",
+]);
+
+function parseDisclosureShownFor(raw) {
+  if (raw === undefined || raw === null) {
+    return { fields: [], hasInvalid: false };
+  }
+
+  let rawEntries;
+  if (Array.isArray(raw)) {
+    rawEntries = raw;
+  } else if (typeof raw === "string") {
+    rawEntries = [raw];
+  } else {
+    return { fields: [], hasInvalid: true };
+  }
+
+  const fields = [];
+  let hasInvalid = false;
+
+  for (const entry of rawEntries) {
+    if (typeof entry !== "string") {
+      hasInvalid = true;
+      continue;
+    }
+    for (const part of entry.split(",")) {
+      const trimmed = part.trim();
+      if (!trimmed) {
+        continue;
+      }
+      if (ALLOWED_DISCLOSURE_FIELDS.has(trimmed)) {
+        fields.push(trimmed);
+      } else {
+        hasInvalid = true;
+      }
+    }
+  }
+
+  return {
+    fields: [...new Set(fields)].slice(0, ALLOWED_DISCLOSURE_FIELDS.size),
+    hasInvalid,
+  };
 }
 
 function parseFedcmParams(body) {
@@ -158,12 +223,9 @@ function createAuthRouter({ config, store, keyManager }) {
   };
 
   const buildErrorStatusResponse = (user) => {
-    let statusCode = 401;
-    if (user.status === "server_error") {
-      statusCode = 500;
-    } else if (user.status === "temporarily_unavailable") {
-      statusCode = 503;
-    }
+    const statusCode = Object.hasOwn(ERROR_STATUS_CODES, user.status)
+      ? ERROR_STATUS_CODES[user.status]
+      : 401;
     return {
       statusCode,
       body: {
@@ -175,6 +237,16 @@ function createAuthRouter({ config, store, keyManager }) {
     };
   };
 
+  const recordClientApproval = (user, origin) => {
+    const approvedClients = Array.isArray(user.approved_clients)
+      ? user.approved_clients
+      : [];
+    if (!approvedClients.includes(origin)) {
+      user.approved_clients = [...approvedClients, origin];
+      store.saveUser(user);
+    }
+  };
+
   const validateAssertionRequest = (req, res) => {
     const {
       client_id,
@@ -182,6 +254,7 @@ function createAuthRouter({ config, store, keyManager }) {
       consent_acquired,
       disclosure_text_shown,
       disclosure_shown_for,
+      is_auto_selected,
     } = req.body || {};
 
     const currentOrigin = parseOriginHeader(req.headers.origin);
@@ -207,27 +280,38 @@ function createAuthRouter({ config, store, keyManager }) {
       return null;
     }
 
+    const {
+      fields: normalizedDisclosureShownFor,
+      hasInvalid: hasInvalidDisclosureField,
+    } = parseDisclosureShownFor(disclosure_shown_for);
+    if (hasInvalidDisclosureField) {
+      res.status(400).json({ error: "Invalid disclosure_shown_for." });
+      return null;
+    }
+
     const hasDisclosureShown =
-      (typeof disclosure_shown_for === "string" &&
-        disclosure_shown_for.trim().length > 0) ||
-      (Array.isArray(disclosure_shown_for) && disclosure_shown_for.length > 0) ||
+      normalizedDisclosureShownFor.length > 0 ||
       disclosure_text_shown === "true" ||
       consent_acquired === "true";
+    const isSuppressedDisclosure =
+      disclosure_text_shown === "false" &&
+      normalizedDisclosureShownFor.length === 0;
 
     const approvedClients = Array.isArray(user.approved_clients)
       ? user.approved_clients
       : [];
     const isAlreadyApproved = approvedClients.includes(currentOrigin);
 
-    if (!hasDisclosureShown && !isAlreadyApproved) {
+    if (!hasDisclosureShown && !isAlreadyApproved && !isSuppressedDisclosure) {
       res.status(400).json({ error: "User consent or disclosure required." });
       return null;
     }
 
-    if (hasDisclosureShown && !isAlreadyApproved) {
-      user.approved_clients = [...approvedClients, currentOrigin];
-      store.saveUser(user);
-    }
+    const minimalClaims = !hasDisclosureShown && !isAlreadyApproved;
+    const fedcmMeta = {
+      is_auto_selected: is_auto_selected === "true",
+      disclosure_shown_for: normalizedDisclosureShownFor,
+    };
 
     return {
       user,
@@ -235,6 +319,9 @@ function createAuthRouter({ config, store, keyManager }) {
       currentOrigin,
       scope: parsedParams.scope,
       nonce: parsedParams.nonce,
+      shouldApproveClient: hasDisclosureShown && !isAlreadyApproved,
+      fedcmMeta,
+      minimalClaims,
     };
   };
 
@@ -353,6 +440,23 @@ function createAuthRouter({ config, store, keyManager }) {
     });
   });
 
+  /**
+   * Reports whether the caller's IdP session cookie is present and signed in.
+   * Used by `/iframe-storage-access` to verify unpartitioned cookie access
+   * after `document.requestStorageAccess()`.
+   */
+  router.get("/status", sameOriginCsrfCheck, (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const user = req.session?.["signed-in"]
+      ? store.getUser(req.session.username)
+      : null;
+    const signedIn = Boolean(user);
+    return res.json({
+      signedIn,
+      username: signedIn ? user.username : null,
+    });
+  });
+
   router.get("/accounts", fedcmCsrfCheck, apiSessionCheck, (req, res) => {
     const user = res.locals.user;
 
@@ -445,11 +549,24 @@ function createAuthRouter({ config, store, keyManager }) {
       return;
     }
 
-    const { user, clientId, scope, nonce } = validated;
+    const {
+      user,
+      clientId,
+      currentOrigin,
+      scope,
+      nonce,
+      shouldApproveClient,
+      fedcmMeta,
+      minimalClaims,
+    } = validated;
 
     if (user.status !== "signed_in") {
       const { statusCode, body } = buildErrorStatusResponse(user);
       return res.status(statusCode).json(body);
+    }
+
+    if (shouldApproveClient) {
+      recordClientApproval(user, currentOrigin);
     }
 
     if (scope) {
@@ -463,7 +580,13 @@ function createAuthRouter({ config, store, keyManager }) {
       });
     }
 
-    const token = await keyManager.signIdToken({ user, clientId, nonce });
+    const token = await keyManager.signIdToken({
+      user,
+      clientId,
+      nonce,
+      fedcmMeta,
+      minimalClaims,
+    });
     return res.json({ token });
   });
 
@@ -482,11 +605,24 @@ function createAuthRouter({ config, store, keyManager }) {
         return;
       }
 
-      const { user, clientId, scope, nonce } = validated;
+      const {
+        user,
+        clientId,
+        currentOrigin,
+        scope,
+        nonce,
+        shouldApproveClient,
+        fedcmMeta,
+        minimalClaims,
+      } = validated;
 
       if (user.status !== "signed_in") {
         const { statusCode, body } = buildErrorStatusResponse(user);
         return res.status(statusCode).json(body);
+      }
+
+      if (shouldApproveClient) {
+        recordClientApproval(user, currentOrigin);
       }
 
       if (scope) {
@@ -500,7 +636,13 @@ function createAuthRouter({ config, store, keyManager }) {
         });
       }
 
-      const signedJwt = await keyManager.signIdToken({ user, clientId, nonce });
+      const signedJwt = await keyManager.signIdToken({
+        user,
+        clientId,
+        nonce,
+        fedcmMeta,
+        minimalClaims,
+      });
       const fullName = `${user.given_name} ${user.family_name}`.trim();
 
       return res.json({
@@ -508,12 +650,14 @@ function createAuthRouter({ config, store, keyManager }) {
           this_is_a_json: true,
           id_token: signedJwt,
           access_token: signedJwt,
-          user_info: {
-            sub: user.id,
-            email: user.email || user.username,
-            name: fullName,
-            picture: user.picture,
-          },
+          user_info: minimalClaims
+            ? { sub: user.id }
+            : {
+                sub: user.id,
+                email: user.email || user.username,
+                name: fullName,
+                picture: user.picture,
+              },
         },
       });
     }

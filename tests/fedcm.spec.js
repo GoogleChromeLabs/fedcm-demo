@@ -512,4 +512,265 @@ test.describe('FedCM E2E Suite', () => {
       await fedcm.dispose();
     }
   });
+
+  test('10. Error API (/error-api) shows Error dialog and renders IdentityCredentialError details', async ({ page }) => {
+    let fedcm;
+    try {
+      await signInIdp(page, {
+        idpUrl: IDP1_URL,
+        username: 'demo@example.com',
+        status: 'access_denied',
+      });
+
+      fedcm = await createFedCmSession(page);
+
+      await page.goto(`${RP_URL}/error-api`);
+      await expect(
+        page.getByRole('heading', { name: /Error API/i }),
+      ).toBeVisible();
+
+      await page.locator('#sign-in').click();
+
+      const accountDialog = await fedcm.waitForDialog({
+        dialogType: 'AccountChooser',
+      });
+      expect(accountDialog.accounts.length).toBeGreaterThanOrEqual(1);
+      await fedcm.selectAccount(accountDialog.dialogId, 0);
+
+      const errorDialog = await fedcm.waitForDialog({
+        dialogType: 'Error',
+      });
+      expect(errorDialog.dialogType).toBe('Error');
+      await fedcm.clickDialogButton(errorDialog.dialogId, 'ErrorGotIt');
+
+      const errorDetails = page.locator('#error-details');
+      await expect(errorDetails).toBeVisible();
+      await expect(errorDetails).toContainText('IdentityCredentialError');
+      await expect(errorDetails).toContainText('access_denied');
+
+      const errorLink = errorDetails.locator('a[href*="error.html?type=access_denied"]');
+      await expect(errorLink).toBeVisible();
+      await expect(errorLink).toHaveAttribute(
+        'href',
+        `${IDP1_URL}/error.html?type=access_denied`,
+      );
+    } finally {
+      await fedcm?.dispose();
+      await resetIdpAccountStatus(page, {
+        idpUrl: IDP1_URL,
+        username: 'demo@example.com',
+        status: 'signed_in',
+      });
+    }
+  });
+
+  test('11. Custom Account Labels (/account-labels) filters accounts by selected configURL', async ({ page }) => {
+    await signInIdp(page, { idpUrl: IDP1_URL, username: 'multiple-accounts' });
+
+    const fedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/account-labels`);
+      await expect(
+        page.getByRole('heading', { name: /Custom Account Labels/i }),
+      ).toBeVisible();
+
+      const developerRadio = page.getByRole('radio', { name: /Developer accounts/i });
+      await developerRadio.check();
+      await expect(developerRadio).toBeChecked();
+
+      await page.locator('#sign-in').click();
+
+      const dialog = await fedcm.waitForDialog({ dialogType: 'AccountChooser' });
+      expect(dialog.accounts.length).toBe(2);
+
+      const accountNames = dialog.accounts.map((account) => account.name).sort();
+      expect(accountNames).toEqual(['Eiji Kitamura', 'John Doe']);
+
+      await fedcm.selectAccount(dialog.dialogId, 0);
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+    } finally {
+      await fedcm.dispose();
+    }
+  });
+
+  test('12. Storage Access API (/storage-access) renders IdP iframe, completes FedCM sign-in, and grants storage access', async ({ page }) => {
+    await signInIdp(page, { idpUrl: IDP1_URL, username: 'demo@example.com' });
+
+    const fedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/storage-access`);
+      await expect(
+        page.getByRole('heading', { name: /Storage Access API/i }),
+      ).toBeVisible();
+
+      const iframe = page.frameLocator('iframe.idp2-iframe');
+      await expect(iframe.locator('#check-saa')).toBeVisible();
+      await expect(iframe.locator('#request-saa')).toBeVisible();
+      await expect(iframe.locator('#saa-status')).not.toHaveText('Checking...');
+
+      await page.locator('#sign-in').click();
+
+      const dialog = await fedcm.waitForDialog({ dialogType: 'AccountChooser' });
+      expect(dialog.accounts.length).toBeGreaterThanOrEqual(1);
+
+      await fedcm.selectAccount(dialog.dialogId, 0);
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+
+      await iframe.locator('#request-saa').click();
+      await expect(iframe.locator('#request-result')).toContainText('Granted');
+      await expect(iframe.locator('#saa-status')).toContainText('true');
+      await expect(iframe.locator('#cookie-status')).toContainText(
+        'demo@example.com',
+      );
+    } finally {
+      await fedcm.dispose();
+    }
+  });
+
+  test('13. Login Hint (/login-hint) filters multiple-accounts to matching account', async ({ page }) => {
+    await signInIdp(page, { idpUrl: IDP1_URL, username: 'multiple-accounts' });
+
+    const fedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/login-hint`);
+      await expect(
+        page.getByRole('heading', { name: 'FedCM RP Demo: Login Hint' }),
+      ).toBeVisible();
+
+      await page.locator('#login-hint-input').fill('agektmr');
+      await page.locator('#sign-in').click();
+
+      const dialog = await fedcm.waitForDialog({ dialogType: 'AccountChooser' });
+      expect(dialog.accounts.length).toBe(1);
+      expect(dialog.accounts[0].name).toBe('Eiji Kitamura');
+
+      await fedcm.selectAccount(dialog.dialogId, 0);
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+      await expect(page.locator('#profile')).toContainText('Eiji Kitamura');
+    } finally {
+      await fedcm.dispose();
+    }
+  });
+
+  test('14. RP Context Strings (/context) uses "Sign up" dialog title for context="signup"', async ({ page }, testInfo) => {
+    await signInIdp(page, { idpUrl: IDP1_URL, username: 'demo@example.com' });
+
+    const fedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/context`);
+      await expect(
+        page.getByRole('heading', { name: 'FedCM RP Demo: RP Context Strings' }),
+      ).toBeVisible();
+
+      await page.locator('input[name="context"][value="signup"]').check();
+      await page.locator('#sign-in').click();
+
+      const dialog = await fedcm.waitForDialog({ dialogType: 'AccountChooser' });
+      expect(dialog.accounts.length).toBeGreaterThanOrEqual(1);
+      if (testInfo.project.use.headless === false) {
+        expect(dialog.title).toMatch(/^Sign up\b/i);
+      }
+
+      await fedcm.selectAccount(dialog.dialogId, 0);
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+    } finally {
+      await fedcm.dispose();
+    }
+  });
+
+  test('15. Auto-Reauthn (/auto-reauthn) supports mediation="required", session clear without preventSilentAccess, and explains silent rejection', async ({ page }) => {
+    await signInIdp(page, { idpUrl: IDP1_URL, username: 'demo@example.com' });
+
+    const fedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/auto-reauthn`);
+      await expect(
+        page.getByRole('heading', {
+          name: 'FedCM RP Demo: Auto-Reauthentication & Mediation Modes',
+        }),
+      ).toBeVisible();
+
+      await page.locator('input[name="mediation"][value="required"]').check();
+      await page.locator('#sign-in').click();
+
+      const dialog = await fedcm.waitForDialog({ dialogType: 'AccountChooser' });
+      expect(dialog.accounts.length).toBeGreaterThanOrEqual(1);
+
+      await fedcm.selectAccount(dialog.dialogId, 0);
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+      await expect(page.locator('#profile')).toContainText(
+        '"credential.isAutoSelected": false',
+      );
+      await expect(page.locator('#profile')).toContainText(
+        '"fedcm_meta.is_auto_selected": false',
+      );
+
+      // Clear RP session without calling preventSilentAccess()
+      await page.locator('#clear-session').click();
+      await expect(page).toHaveURL(`${RP_URL}/auto-reauthn`);
+      await expect(page.locator('#sign-in')).toBeVisible();
+
+      // Opt out via preventSilentAccess() and confirm silent mediation renders guidance note
+      await page.locator('#prevent-silent-access').click();
+      await page.locator('input[name="mediation"][value="silent"]').check();
+      await page.locator('#sign-in').click();
+
+      const statusNote = page.locator('#status-note');
+      await expect(statusNote).toBeVisible();
+      await expect(statusNote).toContainText('mediation: "silent" rejected');
+      await expect(statusNote).toContainText('DevTools Console');
+    } finally {
+      await fedcm.dispose();
+    }
+  });
+
+  test('16. IdP Links (/idp-links) completes active-mode sign-in end-to-end', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err));
+
+    await signInIdp(page, { idpUrl: IDP1_URL, username: 'demo@example.com' });
+
+    const fedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/idp-links`);
+      await expect(
+        page.getByRole('heading', { name: /FedCM RP Demo: IdP Links/i }),
+      ).toBeVisible();
+      await expect(page.locator('#disconnect-first')).toBeVisible();
+
+      await page.locator('#sign-in').click();
+
+      const dialog = await fedcm.waitForDialog({ dialogType: 'AccountChooser' });
+      expect(dialog.accounts.length).toBeGreaterThanOrEqual(1);
+
+      await fedcm.selectAccount(dialog.dialogId, 0);
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+      expect(pageErrors).toEqual([]);
+    } finally {
+      await fedcm.dispose();
+    }
+  });
+
+  test('17. Flagged demos (/idp-registration, /lightweight) render with zero JS pageErrors', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err));
+
+    const regRes = await page.goto(`${RP_URL}/idp-registration`);
+    expect(regRes?.status()).toBe(200);
+    await expect(
+      page.getByRole('heading', { name: /FedCM RP Demo: IdP Registration API/i }),
+    ).toBeVisible();
+    await expect(page.locator('#sign-in')).toBeVisible();
+
+    const lwRes = await page.goto(`${RP_URL}/lightweight`);
+    expect(lwRes?.status()).toBe(200);
+    await expect(
+      page.getByRole('heading', {
+        name: /FedCM RP Demo: Lightweight FedCM \(Accounts Push\)/i,
+      }),
+    ).toBeVisible();
+    await expect(page.locator('#sign-in')).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+  });
 });
