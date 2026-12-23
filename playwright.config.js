@@ -23,14 +23,13 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   webServer: {
     command: 'npm start',
-    url: 'https://fedcm-demo-rp.localhost:8443/',
-    ignoreHTTPSErrors: true,
+    port: 8443,
     reuseExistingServer: !process.env.CI,
     timeout: 120 * 1000,
   },
   testDir: './tests',
   testMatch: '**/*.spec.js',
-  /* Run tests sequentially because demo servers share a local file-backed DB. */
+  /* Run tests sequentially because demo servers share in-memory demo stores. */
   fullyParallel: false,
   workers: 1,
   /* Fail the build on CI if you accidentally left test.only in the source code. */

@@ -13,6 +13,7 @@ jobs:
   # This job will run our validation scripts, ESLint, and API integration tests
   lint-and-validate:
     runs-on: ubuntu-latest # Use the latest standard Linux runner
+    timeout-minutes: 10
     permissions:
       contents: read
 

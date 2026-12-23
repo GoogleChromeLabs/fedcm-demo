@@ -178,6 +178,56 @@ async function signInIdp(baseUrl, username = 'demo@example.com') {
   return cookie;
 }
 
+async function getIdpAccountId(baseUrl, cookie) {
+  const res = await fetch(`${baseUrl}/auth/accounts`, {
+    headers: {
+      Cookie: cookie,
+      'Sec-Fetch-Dest': 'webidentity',
+    },
+  });
+  assert.equal(
+    res.status,
+    200,
+    `GET ${baseUrl}/auth/accounts failed (${res.status})`,
+  );
+  const data = await res.json();
+  assert.ok(
+    Array.isArray(data.accounts) && data.accounts.length > 0,
+    `Expected at least one account from ${baseUrl}/auth/accounts`,
+  );
+  return data.accounts[0].id;
+}
+
+async function mintIdToken(idpUrl, { cookie, origin, clientId, accountId, nonce }) {
+  const form = new URLSearchParams({
+    client_id: clientId,
+    account_id: accountId,
+    disclosure_text_shown: 'true',
+    params: JSON.stringify({ nonce }),
+  });
+  return fetch(`${idpUrl}/auth/idtokens`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'Sec-Fetch-Dest': 'webidentity',
+      Origin: origin,
+      Cookie: cookie,
+    },
+    body: form.toString(),
+  });
+}
+
+function decodeJwtPart(segment) {
+  return JSON.parse(Buffer.from(segment, 'base64url').toString('utf8'));
+}
+
+function extractMetaNonce(html) {
+  const match =
+    html.match(/<meta\s+[^>]*name=["']nonce["'][^>]*content=["']([^"']+)["']/i) ||
+    html.match(/<meta\s+[^>]*content=["']([^"']+)["'][^>]*name=["']nonce["']/i);
+  return match?.[1] || null;
+}
+
 describe('FedCM Demo API & Security Integration Tests', () => {
   const services = [];
   let rpUrl;
@@ -199,6 +249,7 @@ describe('FedCM Demo API & Security Integration Tests', () => {
       ...process.env,
       HOST: '127.0.0.1',
       DEV_ENV: 'true',
+      IDP_PRIVATE_JWK: '',
       RP_PORT: String(rpPort),
       IDP1_PORT: String(idp1Port),
       IDP2_PORT: String(idp2Port),
@@ -435,6 +486,133 @@ describe('FedCM Demo API & Security Integration Tests', () => {
         `${label} must not allow https://evil.example via ACAO`,
       );
     }
+  });
+
+  it('issues valid ES256 JWT with allowlisted CORS on POST /auth/idtokens and rejects untrusted Origin', async () => {
+    const idpCookie = await signInIdp(idp1Url);
+    const accountId = await getIdpAccountId(idp1Url, idpCookie);
+    const nonce = crypto.randomBytes(16).toString('hex');
+
+    const okRes = await mintIdToken(idp1Url, {
+      cookie: idpCookie,
+      origin: rpUrl,
+      clientId: rpUrl,
+      accountId,
+      nonce,
+    });
+    assert.equal(okRes.status, 200, `POST /auth/idtokens failed (${okRes.status})`);
+    assert.equal(okRes.headers.get('access-control-allow-origin'), rpUrl);
+    assert.equal(okRes.headers.get('access-control-allow-credentials'), 'true');
+
+    const { token } = await okRes.json();
+    assert.equal(typeof token, 'string');
+    const parts = token.split('.');
+    assert.equal(parts.length, 3, 'ID token must be a compact JWS');
+
+    const [headerB64, payloadB64, sigB64] = parts;
+    const header = decodeJwtPart(headerB64);
+    const payload = decodeJwtPart(payloadB64);
+    assert.equal(header.alg, 'ES256');
+    assert.equal(header.kid, 'idp1-demo-es256');
+    assert.equal(payload.iss, idp1Url);
+    assert.equal(payload.aud, rpUrl);
+    assert.equal(payload.sub, accountId);
+    assert.equal(payload.nonce, nonce);
+
+    const jwksRes = await fetch(`${idp1Url}/.well-known/jwks.json`);
+    const { keys } = await jwksRes.json();
+    const jwk = keys.find((k) => k.kid === header.kid);
+    assert.ok(jwk, `Published JWKS missing kid ${header.kid}`);
+    const publicKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+    const verified = crypto.verify(
+      'sha256',
+      Buffer.from(`${headerB64}.${payloadB64}`),
+      { key: publicKey, dsaEncoding: 'ieee-p1363' },
+      Buffer.from(sigB64, 'base64url'),
+    );
+    assert.equal(verified, true, 'ES256 JWT signature must verify against IdP 1 JWKS');
+
+    const evilRes = await mintIdToken(idp1Url, {
+      cookie: idpCookie,
+      origin: 'https://evil.example',
+      clientId: rpUrl,
+      accountId,
+      nonce,
+    });
+    assert.equal(
+      evilRes.status,
+      403,
+      `Expected 403 for untrusted Origin on POST /auth/idtokens, got ${evilRes.status}`,
+    );
+    assert.equal(evilRes.headers.get('access-control-allow-origin'), null);
+    assert.equal(evilRes.headers.get('access-control-allow-credentials'), null);
+  });
+
+  it('verifies ES256 ID token on RP POST /verify, grants /home, and rejects nonce replay', async () => {
+    const rpJar = new Map();
+    const indexRes = await fetch(`${rpUrl}/`);
+    assert.equal(indexRes.status, 200);
+    updateCookieJar(rpJar, indexRes);
+    const indexHtml = await indexRes.text();
+
+    const nonce = extractMetaNonce(indexHtml);
+    assert.ok(nonce, 'RP GET / must include <meta name="nonce">');
+    assert.ok(rpJar.size > 0, 'RP GET / must establish a session cookie');
+
+    const idpCookie = await signInIdp(idp1Url);
+    const accountId = await getIdpAccountId(idp1Url, idpCookie);
+    const tokenRes = await mintIdToken(idp1Url, {
+      cookie: idpCookie,
+      origin: rpUrl,
+      clientId: rpUrl,
+      accountId,
+      nonce,
+    });
+    assert.equal(tokenRes.status, 200);
+    const { token } = await tokenRes.json();
+
+    const verifyRes = await fetch(`${rpUrl}/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        Cookie: formatCookieHeader(rpJar),
+      },
+      body: JSON.stringify({ token }),
+    });
+    assert.equal(
+      verifyRes.status,
+      200,
+      `RP POST /verify should accept valid ES256 token, got ${verifyRes.status}`,
+    );
+    updateCookieJar(rpJar, verifyRes);
+    const verifiedUser = await verifyRes.json();
+    assert.ok(verifiedUser.user_id || verifiedUser.username);
+
+    const homeRes = await fetch(`${rpUrl}/home`, {
+      headers: { Cookie: formatCookieHeader(rpJar) },
+      redirect: 'manual',
+    });
+    assert.equal(
+      homeRes.status,
+      200,
+      `RP GET /home should return 200 for verified session, got ${homeRes.status}`,
+    );
+
+    const replayRes = await fetch(`${rpUrl}/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        Cookie: formatCookieHeader(rpJar),
+      },
+      body: JSON.stringify({ token }),
+    });
+    assert.equal(
+      replayRes.status,
+      401,
+      `Replaying the same nonce on RP POST /verify must return 401, got ${replayRes.status}`,
+    );
   });
 
   it('blocks open redirects on RP GET /signout', async () => {

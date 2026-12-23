@@ -47,14 +47,42 @@ async function signInIdp(
   }
 }
 
-async function createFedCmSession(page) {
-  const cdpSession = await page.context().newCDPSession(page);
-  await cdpSession.send('FedCm.enable', { disableRejectionDelay: true });
+async function resetIdpAccountStatus(
+  request,
+  { idpUrl = IDP1_URL, username = 'demo@example.com', status = 'signed_in' } = {},
+) {
+  try {
+    await request.post(`${idpUrl}/auth/username`, {
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      data: { username },
+    });
+    await request.post(`${idpUrl}/auth/password`, {
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      data: { password: 'demo-password', status },
+    });
+  } catch {
+    // Best-effort cleanup so a mid-test failure never leaves demo state dirty.
+  }
+}
 
+async function createFedCmSession(page) {
+  let disposed = false;
+  const sessions = new Map();
+  const dialogSessions = new Map();
+  const seenDialogIds = new Set();
+  const attachedFrames = new Set();
+  const attachingFrames = new Set();
+  const retryFrames = new Set();
   const bufferedDialogs = [];
   const waiters = [];
 
-  const onDialogShown = (payload) => {
+  const onDialogShown = (payload, sourceSession) => {
+    if (seenDialogIds.has(payload.dialogId)) {
+      return;
+    }
+    seenDialogIds.add(payload.dialogId);
+    dialogSessions.set(payload.dialogId, sourceSession);
+
     const idx = waiters.findIndex(
       (waiter) => !waiter.dialogType || waiter.dialogType === payload.dialogType,
     );
@@ -67,7 +95,54 @@ async function createFedCmSession(page) {
     }
   };
 
-  cdpSession.on('FedCm.dialogShown', onDialogShown);
+  const registerSession = async (session) => {
+    const listener = (payload) => onDialogShown(payload, session);
+    sessions.set(session, listener);
+    session.on('FedCm.dialogShown', listener);
+    await session.send('FedCm.enable', { disableRejectionDelay: true });
+  };
+
+  const mainSession = await page.context().newCDPSession(page);
+  await registerSession(mainSession);
+
+  // Attach FedCM CDP sessions to cross-origin iframes (OOPIFs), which have
+  // their own DevToolsAgentHost in Chromium.
+  const attachOopifFrame = async (frame) => {
+    if (disposed || frame === page.mainFrame() || attachedFrames.has(frame)) {
+      return;
+    }
+    if (attachingFrames.has(frame)) {
+      retryFrames.add(frame);
+      return;
+    }
+    attachingFrames.add(frame);
+    try {
+      const childSession = await page.context().newCDPSession(frame);
+      if (disposed) {
+        await childSession.detach().catch(() => {});
+        return;
+      }
+      await registerSession(childSession);
+      attachedFrames.add(frame);
+    } catch {
+      // Same-origin or pre-commit frames share the parent CDP session.
+    } finally {
+      attachingFrames.delete(frame);
+      if (!disposed && retryFrames.has(frame) && !attachedFrames.has(frame)) {
+        retryFrames.delete(frame);
+        void attachOopifFrame(frame);
+      }
+    }
+  };
+
+  const onFrameEvent = (frame) => {
+    void attachOopifFrame(frame);
+  };
+  page.on('frameattached', onFrameEvent);
+  page.on('framenavigated', onFrameEvent);
+  for (const frame of page.frames()) {
+    await attachOopifFrame(frame);
+  }
 
   const waitForDialog = ({ dialogType, timeout = 10_000 } = {}) => {
     const existingIdx = bufferedDialogs.findIndex(
@@ -93,16 +168,32 @@ async function createFedCmSession(page) {
     });
   };
 
+  const getSessionForDialog = (dialogId) =>
+    dialogSessions.get(dialogId) || mainSession;
+
   const selectAccount = (dialogId, accountIndex = 0) =>
-    cdpSession.send('FedCm.selectAccount', { dialogId, accountIndex });
+    getSessionForDialog(dialogId).send('FedCm.selectAccount', {
+      dialogId,
+      accountIndex,
+    });
 
   const clickDialogButton = (dialogId, dialogButton) =>
-    cdpSession.send('FedCm.clickDialogButton', { dialogId, dialogButton });
+    getSessionForDialog(dialogId).send('FedCm.clickDialogButton', {
+      dialogId,
+      dialogButton,
+    });
 
   const dispose = async () => {
-    cdpSession.off('FedCm.dialogShown', onDialogShown);
-    await cdpSession.send('FedCm.resetCooldown').catch(() => {});
-    await cdpSession.detach().catch(() => {});
+    disposed = true;
+    page.off('frameattached', onFrameEvent);
+    page.off('framenavigated', onFrameEvent);
+    for (const [session, listener] of sessions.entries()) {
+      session.off('FedCm.dialogShown', listener);
+      await session.send('FedCm.resetCooldown').catch(() => {});
+      await session.detach().catch(() => {});
+    }
+    sessions.clear();
+    dialogSessions.clear();
   };
 
   return { waitForDialog, selectAccount, clickDialogButton, dispose };
@@ -138,7 +229,9 @@ test.describe('FedCM E2E Suite', () => {
 
       const homeRes = await page.goto(`${RP_URL}/home`);
       expect(homeRes?.status()).toBe(200);
-      await expect(page.getByText('Elisa Beckett')).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: /Elisa Beckett/ }),
+      ).toBeVisible();
 
       await page.getByRole('button', { name: 'Sign-out' }).click();
       await page.waitForURL(`${RP_URL}/`);
@@ -202,6 +295,11 @@ test.describe('FedCM E2E Suite', () => {
       await expect(page.getByText('You are signed in!')).toBeVisible();
     } finally {
       await fedcm.dispose();
+      await resetIdpAccountStatus(page.request, {
+        idpUrl: IDP1_URL,
+        username: 'demo@example.com',
+        status: 'signed_in',
+      });
     }
   });
 
@@ -316,9 +414,8 @@ test.describe('FedCM E2E Suite', () => {
       const authPopupPromise = page.context().waitForEvent('page');
       await fedcm.selectAccount(dialog.dialogId, 0);
       const authPopup = await authPopupPromise;
-      await authPopup.waitForLoadState('domcontentloaded');
 
-      expect(new URL(authPopup.url()).pathname).toBe('/authorization');
+      await expect(authPopup).toHaveURL(/\/authorization/);
       await authPopup.getByRole('button', { name: 'Accept' }).click();
 
       await expect(page.getByText('You are signed in!')).toBeVisible();
@@ -340,7 +437,7 @@ test.describe('FedCM E2E Suite', () => {
       await fedcm.selectAccount(dialog.dialogId, 0);
 
       const iframe = page.frameLocator('iframe');
-      await expect(iframe.getByText('You are signed in!')).toBeVisible();
+      await expect(iframe.getByText(/You are signed in/i)).toBeVisible();
     } finally {
       await fedcm.dispose();
     }
