@@ -1,5 +1,5 @@
 <!--
- Copyright 2019 Google LLC
+ Copyright 2026 Google LLC
 
  Licensed under the Apache License, Version 2.0 (the "License");
  you may not use this file except in compliance with the License.
@@ -13,82 +13,54 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 
-  NOTE: This is not an officially supported Google product
+ NOTE: This is not an officially supported Google product
 -->
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <title>FedCM IDP Demo</title>
-    <meta name="description" content="FedCM IDP Demo" />
-    <link
-      id="favicon"
-      rel="icon"
-      href="/idp-logo.png"
-      type="image/png"
+<h2>Sign-in</h2>
+<form id="form" method="POST" action="/auth/username" class="form-card">
+  {{#if currentUsername}}
+  <p class="instructions">
+    Currently signed in as <code>{{currentUsername}}</code>. Re-authenticate or
+    enter another account below to switch.
+  </p>
+  {{/if}}
+  <div class="field">
+    <label for="username">Username</label>
+    <input
+      id="username"
+      name="username"
+      type="text"
+      value="demo@example.com"
+      autocomplete="username"
+      required
     />
-    <meta charset="utf-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="stylesheet" href="/bundle.css" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-    <link
-      rel="stylesheet"
-      href="https://unpkg.com/material-components-web@7.0.0/dist/material-components-web.min.css"
-    />
-    <script src="components-bundle.js" type="module"></script>
-  </head>
-  <body class="mdc-typography">
-    <header class="top-app-bar">
-      <div style="display: flex; align-items: center;">
-        <span class="title">FedCM IDP Demo</span>
-      </div>
-      <md-icon-button id="code" href="{{code_source}}"><md-icon>code</md-icon></md-icon-button>
-    </header>
-    <main class="content center">
-      <h2>Sign-in</h2>
-      <form id="form" method="POST" action="/auth/username" class="center">
-        <md-outlined-text-field
-          label="username"
-          name="username"
-          value="demo@example.com"
-          required
-        ></md-outlined-text-field>
-        <p class="instructions">
-          Use a random ID to sign-in. Use account "multiple-accounts" to try
-          mulitple accounts dialog.
-        </p>
-        <div class="buttons center">
-          <md-filled-button type="submit">Continue</md-filled-button>
-        </div>
-      </form>
-      <script type="module">
-        import { _fetch, queryBack } from "/client.js";
-        const back = queryBack();
-        const form = document.querySelector("#form");
-        form.addEventListener("submit", (e) => {
-          e.preventDefault();
-          // Handling form submission manually to support md-outlined-text-field
-          const usernameField = form.querySelector('md-outlined-text-field[name="username"]');
-          const cred = {
-            username: usernameField.value
-          };
-          
-          _fetch(form.action, cred)
-            .then((user) => {
-              const urlParams = new URLSearchParams(window.location.search);
-              // Extract the 'back' parameter
-              const backParam = urlParams.get('back');
+  </div>
+  <p class="instructions">
+    Use any account ID to sign in. Use <code>multiple-accounts</code> to try the
+    multiple accounts dialog, or <code>demo@allowed-domain.example</code> for
+    domain hints.
+  </p>
+  <div class="actions">
+    <button type="submit" class="btn btn-primary">Continue</button>
+  </div>
+</form>
+<script type="module" nonce="{{cspNonce}}">
+  import { _fetch, toast } from "/client.js";
 
-              const url = new URL(`${location.origin}/reauth` 
-                                  + (backParam && backParam !== 'null' && backParam !== 'undefined' ? 
-                                     `?back=${backParam}` : ''));
-              location.href = url.toString();
-            })
-            .catch((e) => {
-              alert(e);
-            });
-        });
-      </script>
-    </main>
-  </body>
-</html>
+  const form = document.querySelector("#form");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const username = form.elements.username.value.trim();
+    try {
+      await _fetch(form.action, { username });
+      const urlParams = new URLSearchParams(window.location.search);
+      const backParam = urlParams.get("back");
+      const target = new URL("/reauth", window.location.origin);
+      if (backParam && backParam !== "null" && backParam !== "undefined") {
+        target.searchParams.set("back", backParam);
+      }
+      window.location.href = target.toString();
+    } catch (err) {
+      toast(err.message || String(err));
+    }
+  });
+</script>

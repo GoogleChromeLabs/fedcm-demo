@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-//Copyright 2025 Google Inc.
+// Copyright 2025 Google Inc.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -22,24 +22,31 @@ const path = require('path');
 // --- Configuration ---
 const DEMO_IDENTIFIER_FILES = [
   'package.json', 'Dockerfile', 'requirements.txt',
-  'pyproject.toml', 'go.mod', 'Cargo.toml'
+  'pyproject.toml', 'go.mod', 'Cargo.toml',
 ];
-const IGNORE_DIRS = new Set(['node_modules', '.git', '.github', 'dist', 'build', '.vscode', 'lint-scripts']);
+const IGNORE_DIRS = new Set([
+  'node_modules', '.git', '.github', '.data', 'dist', 'build',
+  '.vscode', 'lint-scripts', 'playwright-report', 'test-results',
+]);
 
 // --- End Configuration ---
 
 /**
  * Recursively scans for directories that contain demo identifier files.
+ * Checks the root directory AND continues into subdirectories so monorepo
+ * sub-projects are validated alongside the repository root.
  * @param {string} currentPath The directory to start scanning from.
  * @returns {string[]} An array of paths to the identified demo directories.
  */
 function findDemoDirs(currentPath) {
   const discoveredDemos = [];
   const items = fs.readdirSync(currentPath, { withFileTypes: true });
-  const isDemo = items.some(item => DEMO_IDENTIFIER_FILES.includes(item.name));
+  const isDemo = items.some(
+    (item) => item.isFile() && DEMO_IDENTIFIER_FILES.includes(item.name),
+  );
 
   if (isDemo) {
-    return [currentPath];
+    discoveredDemos.push(currentPath);
   }
 
   for (const item of items) {
@@ -53,16 +60,18 @@ function findDemoDirs(currentPath) {
 
 let hasFailed = false;
 
-console.log("ℹ️  Scanning for demo directories...");
+console.log('ℹ️  Scanning for demo directories...');
 const demoDirs = findDemoDirs('.');
 
 if (demoDirs.length === 0) {
-  console.log("✅ No demo directories found to check. Skipping.");
+  console.log('✅ No demo directories found to check. Skipping.');
 } else {
   console.log(`✅ Found ${demoDirs.length} demo(s). Checking for required files in:`);
-  demoDirs.forEach(dir => console.log(`   - ${dir}`));
+  demoDirs.forEach((dir) => console.log(`   - ${dir}`));
 
-  demoDirs.forEach(dir => {
+  const hasRootLicense = fs.existsSync('LICENSE');
+
+  demoDirs.forEach((dir) => {
     const missingFiles = [];
     const readmePath = path.join(dir, 'README.md');
     const licensePath = path.join(dir, 'LICENSE');
@@ -70,7 +79,7 @@ if (demoDirs.length === 0) {
     if (!fs.existsSync(readmePath)) {
       missingFiles.push(`  - Expected file at: ${readmePath}`);
     }
-    if (!fs.existsSync(licensePath)) {
+    if (!fs.existsSync(licensePath) && !(dir !== '.' && hasRootLicense)) {
       missingFiles.push(`  - Expected file at: ${licensePath}`);
     }
 

@@ -1,5 +1,5 @@
-<!--
- Copyright 2019 Google LLC
+{{!--
+ Copyright 2026 Google LLC
 
  Licensed under the Apache License, Version 2.0 (the "License");
  you may not use this file except in compliance with the License.
@@ -13,161 +13,167 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 
-  NOTE: This is not an officially supported Google product
--->
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <title>FedCM RP Demo</title>
-  <meta name="description" content="FedCM RP Demo" />
-  <link
-          id="favicon"
-          rel="icon"
-          href="/rp-logo.png"
-          type="image/png"
-  />
-  <meta charset="utf-8" />
-  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-
-  <link rel="stylesheet" href="/bundle.css" />
-  <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/icon?family=Material+Icons"
-  />
-  <link
-          rel="stylesheet"
-          href="https://unpkg.com/material-components-web@7.0.0/dist/material-components-web.min.css"
-  />
-  <script src="components-bundle.js" type="module"></script>
-  <meta name="nonce" content="{{nonce}}" />
-  <meta name="fedcm_demo_client_id" content="{{client_id}}" />
-</head>
-<body class="mdc-typography">
- <header class="top-app-bar">
-   <div style="display: flex; align-items: center;">
-     <md-icon-button id="menu"><md-icon>menu</md-icon></md-icon-button>
-     <span class="title">FedCM RP Demo</span>
-   </div>
-   <md-icon-button id="code" href="{{code_source}}"><md-icon>code</md-icon></md-icon-button>
- </header>
-<md-linear-progress id="progress"></md-linear-progress>
-<main class="content">
-  <h2 class="center">Welcome to FedCM RP Demo!</h2>
-  <p id="unsupported" class="warning hidden">
-    Your browser does not support FedCM.
+ NOTE: This is not an officially supported Google product
+--}}
+<h2 class="center">FedCM RP Demo: Alternative Fields</h2>
+<p id="unsupported" class="warning hidden">
+  Your browser does not support FedCM.
+</p>
+<div id="profile" class="center"></div>
+<div id="login" class="center">
+  <p class="instructions">
+    Choose which profile attributes to request via <code>provider.fields</code> and click Sign in. To see the disclosure text update for a first-time sign-in, click <strong>Disconnect</strong> after signing in (or use an unapproved account on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a>).
   </p>
-  <div id="profile" class="center"></div>
-  <div id="login" class="center">
-    <p class="instructions">
-      If you don't see a sign-in dialog on top right corner, you need to
-      sign-in on the IdP first by pressing the button below.
-    </p>
-    <md-filled-button id="idp">Goto the IdP and Sign in</md-filled-button>
-    <p class="instructions">
-      Use account ID of "<code>multiple-accounts</code>" to try mulitple
-      accounts dialog.
-    </p>
+
+  <div class="demo-controls">
+    <fieldset class="option-group">
+      <legend>Requested Fields (<code>provider.fields</code>)</legend>
+      <div class="option-list">
+        <label class="option-item">
+          <input type="checkbox" name="field" value="name" />
+          <code>name</code>
+        </label>
+        <label class="option-item">
+          <input type="checkbox" name="field" value="email" />
+          <code>email</code>
+        </label>
+        <label class="option-item">
+          <input type="checkbox" name="field" value="picture" />
+          <code>picture</code>
+        </label>
+        <label class="option-item">
+          <input type="checkbox" name="field" value="username" checked />
+          <code>username</code>
+        </label>
+        <label class="option-item">
+          <input type="checkbox" name="field" value="tel" checked />
+          <code>tel</code>
+        </label>
+      </div>
+    </fieldset>
+
+    <div class="preset-row" role="group" aria-label="Field presets">
+      <button type="button" class="btn btn-outlined btn-sm" data-preset="username,tel">Username &amp; Tel</button>
+      <button type="button" class="btn btn-outlined btn-sm" data-preset="name,email,picture">Default (name, email, picture)</button>
+      <button type="button" class="btn btn-outlined btn-sm" data-preset="">Empty fields: [] (suppress disclosure)</button>
+    </div>
   </div>
-</main>
+
+  <button id="sign-in" type="button" class="btn btn-filled">Sign in with IdP</button>
+</div>
+
+<div class="accordion">
+  <details class="accordion-item" open>
+    <summary class="accordion-header">What's this demo?</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        With the Fields API (<code>provider.fields</code>), an RP specifies which identity attributes it needs so the browser displays matching disclosure text, supports non-email identifiers like <code>username</code> and <code>tel</code>, or suppresses disclosure entirely when passing an empty array (<code>fields: []</code>). After sign-in, this page displays the <code>disclosure_shown_for</code> value received by the IdP.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">Prerequisites</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Use Chrome 138+ and sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> with an account that has not yet been approved for this RP (or click <strong>Disconnect</strong> after signing in with <code>demo@example.com</code>, which includes <code>tel</code> and <code>username</code>, to inspect the disclosure UI).
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">How to implement</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Pass a <code>fields</code> array on the provider entry in <code>navigator.credentials.get()</code> (use <code>fields: []</code> to suppress disclosure text):
+      </p>
+      <pre><code>const credential = await navigator.credentials.get({
+  identity: {
+    mode: "active",
+    providers: [{
+      configURL: "{{idp_origin}}/fedcm.json",
+      clientId: "{{client_id}}",
+      fields: ["username", "tel"],
+      params: { nonce: "{{nonce}}" },
+    }],
+  },
+});</code></pre>
+    </div>
+  </details>
+</div>
+
 <script type="module">
-      import { $, toast, loading, _fetch } from "./client.js";
-      import {
-        html,
-        render,
-      } from "https://unpkg.com/lit-html@2.2.0/lit-html.js?module";
+  import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
-      import { IdentityProvider } from "{{idp_origin}}/fedcm.js";
-  
-      // For the single-IdP flow, import the SDK from the primary IdP.
-      const idp = new IdentityProvider({
-        configURL: "{{idp_origin}}/fedcm.json",
-        clientId: "{{client_id}}",
-      });
-     
+  const configURL = "{{idp_origin}}/fedcm.json";
+  const clientId = "{{client_id}}";
+  const nonce = "{{nonce}}";
 
-      const signIn = async () => {
-        try {
-          
-          const token = await idp.signIn({fields: ["username", "tel"]});
-
-          // Construct the payload for the verification request.
-            const payload = { token };
-          
-          const user = await _fetch("/verify", payload);
-          render(
-            html`
-          <p>You are signed in!</p>
-          <img src="${user.picture}" class="picture">
-          <p>${user.name} (${user.username})</p>
-          <md-filled-button @click="${signout(
-            user.user_id
-          )}">Sign-out</md-filled-button>
-          <md-text-button @click="${disconnectFromIdP(
-            user.user_id
-          )}">Disconnect</md-text-button>
-          <p class="instructions">
-          Press <strong>sign-out</strong> to sign out on this RP. This will call <code>navigator.credentials.preventSilentAccess()</code>, and prevent auto-reauthentication with this account when the user visits the RP again. Next time the user visits the RP, they'll be treated as a returning user with this account. Learn more in the
-          <a href="https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#auto-reauthn" target="_blank">developer guide</a>.
-          </p>
-          <p class="instructions">
-          Press <strong>disconnect</strong> to disconnect from the IdP. The Disconnect API allows the user to disconnect the IdP account
-          from the RP on the browser as well as on the IdP server. Next time the user visits the RP they'll be treated as a new user, and
-          the <a href="https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#fields" target="_blank">disclosure
-          UI</a> will be shown. Learn more about the Disconnect API
-          <a href="https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#disconnect_the_idp_from_the_rp"
-          target="_blank">here</a>.
-          </p>
-          <p class="instructions">
-          Both of the methods <code>signOut()</code> and <code>disconnect()</code> are defined in the IdP's <a href="{{idp_origin}}/fedcm.js" target="_blank">config file</a>. The methods can also be implemented by the RP.
-          </p>
-          `,
-            $("#profile")
-          );
-          $("#login").classList.add("hidden");
-        } catch (e) {
-          console.error(e);
-          toast(e.message);
-        }
-      };
-      const signout = (account_id) => async () => {
-        try {
-          loading.start();
-          toast("You are signed out. Redirecting in 3.0 sec.");
-          setTimeout(() => {
-            idp.signOut();
-            location.href = "/signout";
-          }, 3000);
-        } catch (e) {
-          loading.stop();
-          console.error(e);
-          toast(e.message);
-        }
-      };
-
-      const disconnectFromIdP = (account_id) => async () => {
-        try {
-          await idp.disconnect(account_id);
-          toast("You are disconnected and signed out. Redirecting in 3.0 sec.");
-          setTimeout(() => {
-            location.href = "/signout";
-          }, 3000);
-        } catch (e) {
-          console.log(e);
-          toast("Account disconnection failed.");
-        }
-      };
-
-      $("#idp").addEventListener("click", (e) => {
-        idp.redirect();
-      });
-
-      if ("IdentityCredential" in window) {
-        await signIn();
-      } else {
-        $("#unsupported").classList.remove("hidden");
+  for (const btn of document.querySelectorAll("[data-preset]")) {
+    btn.addEventListener("click", () => {
+      const selected = new Set(
+        btn.dataset.preset.split(",").filter(Boolean)
+      );
+      for (const checkbox of document.querySelectorAll('input[name="field"]')) {
+        checkbox.checked = selected.has(checkbox.value);
       }
-    </script>
-    <div id="snackbar"></div>
-  </body>
-</html>
+    });
+  }
+
+  async function signIn() {
+    const fields = Array.from(
+      document.querySelectorAll('input[name="field"]:checked'),
+      (input) => input.value
+    );
+
+    try {
+      loading.start();
+      const credential = await navigator.credentials.get({
+        identity: {
+          mode: "active",
+          providers: [{
+            configURL,
+            clientId,
+            fields,
+            params: { nonce },
+          }],
+        },
+      });
+      const user = await postJson("/verify", { token: credential.token });
+      renderSignedIn($("#profile"), user, {
+        payloadTitle: "Fields API disclosure metadata:",
+        payloadData: {
+          requested_fields: fields,
+          "fedcm_meta.disclosure_shown_for":
+            user.fedcm_meta?.disclosure_shown_for ?? [],
+        },
+        onSignOut: () => signOutAndRedirect("You are signed out."),
+        onDisconnect: async () => {
+          try {
+            await IdentityCredential.disconnect({
+              configURL,
+              clientId,
+              accountHint: user.sub,
+            });
+            await signOutAndRedirect("You are disconnected and signed out.");
+          } catch (err) {
+            console.error(err);
+            toast(err.message || "Account disconnection failed.");
+          }
+        },
+      });
+      $("#login").classList.add("hidden");
+    } catch (err) {
+      console.error(err);
+      toast(err.message);
+    } finally {
+      loading.stop();
+    }
+  }
+
+  $("#sign-in").addEventListener("click", async () => {
+    if ("IdentityCredential" in window) {
+      await signIn();
+    } else {
+      $("#unsupported").classList.remove("hidden");
+    }
+  });
+</script>

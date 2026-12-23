@@ -1,0 +1,149 @@
+<!--
+ Copyright 2026 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+
+ NOTE: This is not an officially supported Google product
+-->
+<!DOCTYPE html>
+<html lang="en" data-role="{{role}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{idpName}} iframe</title>
+    <link rel="icon" href="{{idpLogo}}" type="image/png" />
+    <link rel="stylesheet" href="/style.css" />
+    <meta name="nonce" content="{{nonce}}" />
+    <meta name="idp1-origin" content="{{idp1_origin}}" />
+    <meta name="idp2-origin" content="{{idp2_origin}}" />
+  </head>
+  <body class="iframe-body iframe-rp-body">
+    <main class="iframe-content">
+      <p id="unsupported" class="warning hidden">
+        Your browser does not support FedCM.
+      </p>
+      <div id="profile" class="center"></div>
+      <div id="login" class="center">
+        <p class="instructions">
+          This iframe originates from
+          <a href="{{idp2_origin}}/iframe" target="_blank" rel="noopener noreferrer">IdP-2</a>
+          and calls FedCM to sign in with
+          <a href="{{idp1_origin}}" target="_blank" rel="noopener noreferrer">IdP-1</a>.
+          Sign in on IdP-1 first to see the FedCM prompt.
+        </p>
+      </div>
+    </main>
+    <div id="snackbar" role="status" aria-live="polite"></div>
+    <script type="module" nonce="{{cspNonce}}">
+      import { _fetch, toast } from "/client.js";
+
+      const nonce = document.querySelector('meta[name="nonce"]').content;
+      const idp1Origin = document.querySelector('meta[name="idp1-origin"]').content;
+      const idp2Origin = document.querySelector('meta[name="idp2-origin"]').content;
+      const configURL = `${idp1Origin}/fedcm.json`;
+
+      const profileEl = document.querySelector("#profile");
+      const loginEl = document.querySelector("#login");
+      const unsupportedEl = document.querySelector("#unsupported");
+
+      const renderProfile = (user) => {
+        const heading = document.createElement("p");
+        heading.textContent = "You are signed in inside the cross-origin iframe!";
+
+        const identity = document.createElement("p");
+        identity.textContent = `${user.name} (${user.username})`;
+
+        const actions = document.createElement("div");
+        actions.className = "actions";
+
+        const signOutBtn = document.createElement("button");
+        signOutBtn.type = "button";
+        signOutBtn.className = "btn btn-primary";
+        signOutBtn.textContent = "Sign-out";
+        signOutBtn.addEventListener("click", async () => {
+          try {
+            await navigator.credentials?.preventSilentAccess?.();
+          } catch {
+            // Ignore if preventSilentAccess is unsupported.
+          }
+          toast("Signed out. Reloading iframe...");
+          setTimeout(() => {
+            window.location.href = "/iframe";
+          }, 1500);
+        });
+
+        const disconnectBtn = document.createElement("button");
+        disconnectBtn.type = "button";
+        disconnectBtn.className = "btn btn-text";
+        disconnectBtn.textContent = "Disconnect";
+        disconnectBtn.addEventListener("click", async () => {
+          try {
+            await IdentityCredential.disconnect({
+              configURL,
+              clientId: idp2Origin,
+              accountHint: user.user_id,
+            });
+            toast("Disconnected. Reloading iframe...");
+            setTimeout(() => {
+              window.location.href = "/iframe";
+            }, 1500);
+          } catch (err) {
+            toast(err.message || "Disconnect failed.");
+          }
+        });
+
+        actions.append(signOutBtn, disconnectBtn);
+
+        const nodes = [heading];
+        if (user.picture) {
+          const img = document.createElement("img");
+          img.src = user.picture;
+          img.alt = "Profile photo";
+          img.className = "picture";
+          nodes.push(img);
+        }
+        nodes.push(identity, actions);
+        profileEl.replaceChildren(...nodes);
+        loginEl.classList.add("hidden");
+      };
+
+      const signIn = async () => {
+        try {
+          const credential = await navigator.credentials.get({
+            identity: {
+              providers: [
+                {
+                  configURL,
+                  clientId: idp2Origin,
+                  params: { nonce },
+                },
+              ],
+            },
+          });
+
+          const user = await _fetch("/verify", { token: credential.token });
+          renderProfile(user);
+        } catch (err) {
+          console.error(err);
+          toast(err.message || "FedCM sign-in failed.");
+        }
+      };
+
+      if ("IdentityCredential" in window) {
+        await signIn();
+      } else {
+        unsupportedEl.classList.remove("hidden");
+      }
+    </script>
+  </body>
+</html>

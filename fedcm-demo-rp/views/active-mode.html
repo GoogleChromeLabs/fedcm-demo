@@ -1,5 +1,5 @@
-<!--
- Copyright 2019 Google LLC
+{{!--
+ Copyright 2026 Google LLC
 
  Licensed under the Apache License, Version 2.0 (the "License");
  you may not use this file except in compliance with the License.
@@ -13,121 +13,111 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 
-  NOTE: This is not an officially supported Google product
--->
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <title>FedCM RP Demo</title>
-  <meta name="description" content="FedCM RP Demo">
-  <link id="favicon" rel="icon" href="/rp-logo.png" type="image/png">
-  <meta charset="utf-8">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-
-  <link rel="stylesheet" href="/bundle.css">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-  <link rel="stylesheet" href="https://unpkg.com/material-components-web@7.0.0/dist/material-components-web.min.css">
-  <script src="components-bundle.js" type="module"></script>
-  <meta name="nonce" content="{{nonce}}">
-  <meta name="fedcm_demo_client_id" content="{{client_id}}">
-</head>
-</head>
-<body class="mdc-typography">
- <header class="top-app-bar">
-   <div style="display: flex; align-items: center;">
-     <md-icon-button id="menu"><md-icon>menu</md-icon></md-icon-button>
-     <span class="title">FedCM RP Demo</span>
-   </div>
-   <md-icon-button id="code" href="{{code_source}}"><md-icon>code</md-icon></md-icon-button>
- </header>
-<md-linear-progress id="progress"></md-linear-progress>
-<main class="content">
-  <h2 class="center">
-    Welcome to FedCM RP Demo!
-  </h2>
-  <p id="unsupported" class="warning hidden">
-    Your browser does not support FedCM.
+ NOTE: This is not an officially supported Google product
+--}}
+<h2 class="center">FedCM RP Demo: Active Mode</h2>
+<p id="unsupported" class="warning hidden">
+  Your browser does not support FedCM.
+</p>
+<div id="profile" class="center"></div>
+<div id="login" class="center">
+  <p class="instructions">
+    Click the button below to trigger FedCM in active mode. If you aren't signed in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> yet, the browser opens the IdP login pop-up automatically.
   </p>
-  <div id="profile" class="center"></div>
-  <div id="login" class="center">
-    <p class="instructions">
-      If you don't see a sign-in dialog on top right corner, you need to sign-in on the IdP first by pressing the button below.
-    </p>
-    <md-filled-button id="sign-in"><md-icon slot="icon">login</md-icon>Sign in with IdP</md-filled-button>
-    <p class="instructions">
-      Use account ID of "<code>multiple-accounts</code>" to try mulitple accounts dialog.
-    </p>
-  </div>
-</main>
+  <button id="sign-in" type="button" class="btn btn-filled">Sign in with IdP</button>
+  <p class="instructions">
+    Tip: sign in with username <code>multiple-accounts</code> on the IdP to try the multi-account chooser.
+  </p>
+</div>
+
+<div class="accordion">
+  <details class="accordion-item" open>
+    <summary class="accordion-header">What's this demo?</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Active mode requires a user gesture (clicking a sign-in button) and renders a centered modal dialog. Unlike passive mode, if the user is signed out of the IdP, the browser launches the IdP's <code>login_url</code> in a pop-up window and continues seamlessly.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">Prerequisites</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Use Chrome 132+ with FedCM active mode enabled (on by default). You can either sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> beforehand or sign in via the pop-up when clicking the button.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">How to implement</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Inside a click event handler, pass <code>mode: "active"</code> inside the <code>identity</code> object:
+      </p>
+      <pre><code>const credential = await navigator.credentials.get({
+  identity: {
+    mode: "active",
+    providers: [{
+      configURL: "{{idp_origin}}/fedcm.json",
+      clientId: "{{client_id}}",
+      params: { nonce: "{{nonce}}" },
+    }],
+  },
+});</code></pre>
+    </div>
+  </details>
+</div>
+
 <script type="module">
-      import { $, toast, loading, _fetch } from './client.js';
-      import { html, render } from 'https://unpkg.com/lit-html@2.2.0/lit-html.js?module';
+  import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
-      import { IdentityProvider } from "{{idp_origin}}/fedcm.js";
+  const configURL = "{{idp_origin}}/fedcm.json";
+  const clientId = "{{client_id}}";
+  const nonce = "{{nonce}}";
 
-      const idp = new IdentityProvider({
-        configURL: "{{idp_origin}}/fedcm.json",
-        clientId: "{{client_id}}",
+  async function signIn() {
+    try {
+      loading.start();
+      const credential = await navigator.credentials.get({
+        identity: {
+          mode: "active",
+          providers: [{
+            configURL,
+            clientId,
+            params: { nonce },
+          }],
+        },
       });
-
-      const signIn = async () => {
-        try {
-          const token = await idp.signIn({mode: 'active'});
-          const user = await _fetch('/verify', { token });
-          render(html`
-          <p>You are signed in!</p>
-          <img src="${user.picture}" class="picture">
-          <p>${user.name} (${user.username})</p>
-          <md-filled-button @click="${signout(user.user_id)}">Sign-out</md-filled-button>
-          <md-text-button @click="${disconnectFromIdP(user.user_id)}">Disconnect</md-text-button>
-          `, $('#profile'));
-          $('#login').classList.add('hidden');
-        } catch (e) {
-          console.error(e);
-          toast(e.message);
-        }
-      }
-      const signout = (account_id) => async () => {
-        try {
-          loading.start();
-          toast('You are signed out. Redirecting in 3.0 sec.');
-          setTimeout(() => {
-            idp.signOut();
-            // location.href = `/signout?back=${encodeURIComponent(location.pathname)}`;
-          }, 3000);
-        } catch (e) {
-          loading.stop();
-          console.error(e);
-          toast(e.message);
-        }
-      };
-      
-      const disconnectFromIdP = (account_id) => async () => {
-        try {
-          await idp.disconnect(account_id);
-          toast('You are disconnected and signed out. Redirecting in 3.0 sec.');
-          setTimeout(() => {
-            // location.href = `/signout?back=${encodeURIComponent(location.pathname)}`;
-          }, 3000);
-        } catch (e) {
-          console.log(e);
-          toast('Account disconnection failed.');
-        }
-      };
-      
-      $('#sign-in').addEventListener('click', async e => {
-        try {
-          if ('IdentityCredential' in window) {
-            await signIn();
-          } else {
-            throw new Error('FedCM not supported.');
+      const user = await postJson("/verify", { token: credential.token });
+      renderSignedIn($("#profile"), user, {
+        onSignOut: () => signOutAndRedirect("You are signed out."),
+        onDisconnect: async () => {
+          try {
+            await IdentityCredential.disconnect({
+              configURL,
+              clientId,
+              accountHint: user.sub,
+            });
+            await signOutAndRedirect("You are disconnected and signed out.");
+          } catch (err) {
+            console.error(err);
+            toast(err.message || "Account disconnection failed.");
           }
-        } catch (error) {
-          idp.redirect();
-        }
+        },
       });
-    </script>
-<div id="snackbar"></div>
-</body>
-</html>
+      $("#login").classList.add("hidden");
+    } catch (err) {
+      console.error(err);
+      toast(err.message);
+    } finally {
+      loading.stop();
+    }
+  }
+
+  $("#sign-in").addEventListener("click", async () => {
+    if ("IdentityCredential" in window) {
+      await signIn();
+    } else {
+      $("#unsupported").classList.remove("hidden");
+    }
+  });
+</script>

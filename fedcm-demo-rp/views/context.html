@@ -1,0 +1,152 @@
+{{!--
+ Copyright 2026 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+
+ NOTE: This is not an officially supported Google product
+--}}
+<h2 class="center">FedCM RP Demo: RP Context Strings</h2>
+<p id="unsupported" class="warning hidden">
+  Your browser does not support FedCM.
+</p>
+<div id="profile" class="center"></div>
+<div id="login" class="center">
+  <p class="instructions">
+    Choose an RP context string below and click Sign in to see how the browser adapts the FedCM dialog title wording.
+  </p>
+
+  <div class="demo-controls">
+    <fieldset class="option-group">
+      <legend>RP Context (<code>identity.context</code>)</legend>
+      <div class="option-list option-list-column">
+        <label class="option-item">
+          <input type="radio" name="context" value="signin" checked />
+          <span><code>signin</code> <span class="option-hint">— "Sign in to … with …" (default)</span></span>
+        </label>
+        <label class="option-item">
+          <input type="radio" name="context" value="signup" />
+          <span><code>signup</code> <span class="option-hint">— "Sign up to … with …"</span></span>
+        </label>
+        <label class="option-item">
+          <input type="radio" name="context" value="use" />
+          <span><code>use</code> <span class="option-hint">— "Use … with …"</span></span>
+        </label>
+        <label class="option-item">
+          <input type="radio" name="context" value="continue" />
+          <span><code>continue</code> <span class="option-hint">— "Continue to … with …"</span></span>
+        </label>
+      </div>
+    </fieldset>
+  </div>
+
+  <button id="sign-in" type="button" class="btn btn-filled">Sign in with IdP</button>
+</div>
+
+<div class="accordion">
+  <details class="accordion-item" open>
+    <summary class="accordion-header">What's this demo?</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        The <code>context</code> property in <code>identity</code> lets an RP select from a fixed set of browser-localized dialog titles (<code>signin</code>, <code>signup</code>, <code>use</code>, or <code>continue</code>) so the prompt wording matches the user's intent on sign-up, checkout, or continuation flows.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">Prerequisites</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Use Chrome 117+ (Chrome 132+ for active mode) and sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> beforehand (or sign in via the active-mode pop-up).
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">How to implement</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Set <code>context</code> inside the <code>identity</code> object passed to <code>navigator.credentials.get()</code>:
+      </p>
+      <pre><code>const credential = await navigator.credentials.get({
+  identity: {
+    mode: "active",
+    context: "signup",
+    providers: [{
+      configURL: "{{idp_origin}}/fedcm.json",
+      clientId: "{{client_id}}",
+      params: { nonce: "{{nonce}}" },
+    }],
+  },
+});</code></pre>
+    </div>
+  </details>
+</div>
+
+<script type="module">
+  import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
+
+  const configURL = "{{idp_origin}}/fedcm.json";
+  const clientId = "{{client_id}}";
+  const nonce = "{{nonce}}";
+
+  async function signIn() {
+    const context =
+      document.querySelector('input[name="context"]:checked')?.value || "signin";
+
+    try {
+      loading.start();
+      const credential = await navigator.credentials.get({
+        identity: {
+          mode: "active",
+          context,
+          providers: [{
+            configURL,
+            clientId,
+            params: { nonce },
+          }],
+        },
+      });
+      const user = await postJson("/verify", { token: credential.token });
+      renderSignedIn($("#profile"), user, {
+        payloadTitle: "Requested RP context:",
+        payloadData: { context },
+        onSignOut: () => signOutAndRedirect("You are signed out."),
+        onDisconnect: async () => {
+          try {
+            await IdentityCredential.disconnect({
+              configURL,
+              clientId,
+              accountHint: user.sub,
+            });
+            await signOutAndRedirect("You are disconnected and signed out.");
+          } catch (err) {
+            console.error(err);
+            toast(err.message || "Account disconnection failed.");
+          }
+        },
+      });
+      $("#login").classList.add("hidden");
+    } catch (err) {
+      console.error(err);
+      toast(err.message);
+    } finally {
+      loading.stop();
+    }
+  }
+
+  $("#sign-in").addEventListener("click", async () => {
+    if ("IdentityCredential" in window) {
+      await signIn();
+    } else {
+      $("#unsupported").classList.remove("hidden");
+    }
+  });
+</script>

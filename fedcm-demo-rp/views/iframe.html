@@ -1,5 +1,5 @@
-<!--
- Copyright 2019 Google LLC
+{{!--
+ Copyright 2026 Google LLC
 
  Licensed under the Apache License, Version 2.0 (the "License");
  you may not use this file except in compliance with the License.
@@ -13,47 +13,48 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 
-  NOTE: This is not an officially supported Google product
--->
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-        <title>FedCM IDP Demo</title>
-        <meta name="description" content="FedCM IDP Demo">
-        <link id="favicon" rel="icon"
-            href="/rp-logo.png" type="image/png">
-        <meta charset="utf-8">
-        <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <!-- import the webpage's stylesheet -->
-        <link rel="stylesheet" href="/bundle.css">
-        <link rel="stylesheet"
-            href="https://fonts.googleapis.com/icon?family=Material+Icons">
-        <script src="components-bundle.js" type="module"></script>
-    </head>
-    <body class="mdc-typography">
-        <header class="top-app-bar">
-          <div style="display: flex; align-items: center;">
-            <md-icon-button id="menu"><md-icon>menu</md-icon></md-icon-button>
-            <span class="title">FedCM RP Demo</span>
-          </div>
-          <md-icon-button id="code" href="{{code_source}}"><md-icon>code</md-icon></md-icon-button>
-        </header>
-        <main class="content">
-            <div class="center">
-            <!-- This iframe originates from idp2, and the idp2 calls FedCM usinf the SDK from idpq. Essentially, the user is signing in on the RP with the IdP1 -->
-            <iframe class="idp2-iframe"
-                src="{{idp2_origin}}/iframe"
-                allow="identity-credentials-get"></iframe>
-            <!-- Allow this iframe to call navigator.credentials.get() -->
-            <p class="instructions">
-                This is an iframe originating from <a
-                    href="{{idp2_origin}}/iframe">IdP-2</a>. It calls FedCM to
-                sign in with IdP-1. Make sure you're signed in on the <a
-                    href="{{idp_origin}}">IdP-1</a> to see the FedCM UI
-                triggered.
-            </p>
-            </div>
-        </main>
-    </body>
-</html>
+ NOTE: This is not an officially supported Google product
+--}}
+<h2 class="center">FedCM RP Demo: Cross-Origin Iframe</h2>
+<div class="center">
+  <p class="instructions">
+    The iframe below is served from <a href="{{idp2_origin}}/iframe" target="_blank" rel="noopener noreferrer">IdP 2</a> and invokes FedCM to sign in with <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a>. Sign in on IdP 1 first to see the FedCM dialog triggered from inside the iframe.
+  </p>
+  <iframe
+    class="idp2-iframe"
+    src="{{idp2_origin}}/iframe"
+    allow="identity-credentials-get"
+    title="Cross-origin IdP iframe"
+  ></iframe>
+</div>
+
+<div class="accordion">
+  <details class="accordion-item" open>
+    <summary class="accordion-header">What's this demo?</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Demonstrates calling the FedCM API from within a cross-origin <code>&lt;iframe&gt;</code> embedded on the RP page. The parent document must explicitly delegate permission via the <code>identity-credentials-get</code> Permissions Policy attribute.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">Prerequisites</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Use Chrome 111+ and sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> first so the embedded frame can request a credential.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">How to implement</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Add <code>allow="identity-credentials-get"</code> to the cross-origin <code>&lt;iframe&gt;</code> element:
+      </p>
+      <pre><code>&lt;iframe
+  src="{{idp2_origin}}/iframe"
+  allow="identity-credentials-get"
+&gt;&lt;/iframe&gt;</code></pre>
+    </div>
+  </details>
+</div>

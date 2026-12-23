@@ -1,5 +1,5 @@
 <!--
- Copyright 2019 Google LLC
+ Copyright 2026 Google LLC
 
  Licensed under the Apache License, Version 2.0 (the "License");
  you may not use this file except in compliance with the License.
@@ -13,142 +13,219 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 
-  NOTE: This is not an officially supported Google product
+ NOTE: This is not an officially supported Google product
 -->
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <title>FedCM IDP Demo</title>
-    <meta name="description" content="FedCM IDP Demo">
-    <link id="favicon" rel="icon" href="/idp-logo.png" type="image/png">
-    <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="origin-trial" content="{{ot_token}}">
-    <!-- import the webpage's stylesheet -->
-    <link rel="stylesheet" href="/bundle.css">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-    <link rel="stylesheet" href="https://unpkg.com/material-components-web@7.0.0/dist/material-components-web.min.css">
-    <script src="components-bundle.js" type="module"></script>
-  </head>
-  <body class="mdc-typography">
-    <header class="top-app-bar">
-      <div style="display: flex; align-items: center;">
-        <span class="title">FedCM IDP Demo</span>
+<h2>Welcome, {{username}}!</h2>
+<p class="instructions">
+  These are the RPs that are currently relying on this account:
+</p>
+<p class="approved-clients">[{{#each approved_clients}}{{#unless @first}}, {{/unless}}{{this}}{{/each}}]</p>
+<form id="form" action="/auth/account" method="post" class="form-card">
+  <div class="field">
+    <label for="status-select">Account status</label>
+    <select name="status" id="status-select" aria-label="Account status">
+      {{#each statuses}}
+      <option value="{{this.value}}"{{#if this.selected}} selected{{/if}}>{{this.string}}</option>
+      {{/each}}
+    </select>
+  </div>
+  {{#if demo_account}}
+  <p class="instructions">
+    You can't edit personal information of <code>demo@example.com</code>.
+  </p>
+  {{/if}}
+  <div class="field">
+    <label for="given_name">First Name</label>
+    <input
+      id="given_name"
+      name="given_name"
+      type="text"
+      pattern="[0-9a-zA-Z_\-]{1,12}"
+      value="{{given_name}}"
+      {{#if demo_account}}disabled{{/if}}
+      required
+    />
+  </div>
+  <div class="field">
+    <label for="family_name">Last Name</label>
+    <input
+      id="family_name"
+      name="family_name"
+      type="text"
+      pattern="[0-9a-zA-Z_\-]{1,12}"
+      value="{{family_name}}"
+      {{#if demo_account}}disabled{{/if}}
+      required
+    />
+  </div>
+  <div class="field">
+    <label for="picture">Profile photo URL</label>
+    <input
+      id="picture"
+      name="picture"
+      type="url"
+      value="{{picture}}"
+      {{#if demo_account}}disabled{{/if}}
+      required
+    />
+  </div>
+  {{#if picture}}
+  <img src="{{picture}}" alt="Profile photo" class="picture" />
+  {{/if}}
+  <div class="actions">
+    <button type="submit" class="btn btn-primary">Update Personal Info</button>
+  </div>
+</form>
+<div class="actions">
+  <a class="btn" href="/auth/signout">Sign out</a>
+  <a class="btn btn-secondary" href="{{backURL}}">Visit the RP to try FedCM</a>
+</div>
+<details class="accordion-item">
+  <summary class="accordion-header">Experimental IdP APIs</summary>
+  <div class="accordion-content">
+    <section class="experimental-group">
+      <h3>IdP Registration (<code>FedCmIdPRegistration</code>)</h3>
+      <p class="instructions">
+        Register this IdP's <code>/fedcm.json</code> with the browser so RPs using
+        <code>configURL: "any"</code> and
+        <code>federation: "https://fedcm-demo.example/federation"</code> can discover it.
+        Requires <code>chrome://flags/#fedcm-idp-registration</code>. Registered IdPs skip
+        <code>/auth/accounts</code> in Chromium, so also enable
+        <code>chrome://flags/#fedcm-lightweight-mode</code> and click
+        <strong>Push Account via Login Status API</strong> below (plus
+        <code>chrome://flags/#fedcm-active-mode-multiple-identity-providers</code> when registering
+        more than one IdP in active mode).
+      </p>
+      <div class="actions">
+        <button type="button" id="register-idp" class="btn btn-secondary">
+          Register IdP (IdentityProvider.register)
+        </button>
+        <button type="button" id="unregister-idp" class="btn">
+          Unregister IdP
+        </button>
       </div>
-      <md-icon-button id="code" href="{{code_source}}"><md-icon>code</md-icon></md-icon-button>
-    </header>
+    </section>
+    <section class="experimental-group">
+      <h3>Lightweight FedCM / Accounts Push (<code>FedCmLightweightMode</code>)</h3>
+      <p class="instructions">
+        Push this signed-in account's metadata to the browser via
+        <code>navigator.login.setStatus("logged-in", { accounts })</code> so FedCM can show the
+        account chooser without fetching <code>/auth/accounts</code>.
+        Requires <code>chrome://flags/#fedcm-lightweight-mode</code>.
+      </p>
+      <div class="actions">
+        <button
+          type="button"
+          id="push-accounts"
+          class="btn btn-secondary"
+          data-account-id="{{account_id}}"
+          data-account-name="{{account_name}}"
+          data-account-email="{{account_email}}"
+          data-account-picture="{{picture}}"
+        >
+          Push Account via Login Status API
+        </button>
+      </div>
+    </section>
+  </div>
+</details>
+<script type="module" nonce="{{cspNonce}}">
+  import { _fetch, toast } from "/client.js";
 
-    <main class="content center">
-      <h2>
-        Welcome, {{username}}!
-      </h2>
-<!--       <p class="instructions">The session expires in 3 minutes!</p> -->
-      <p>These are the RPs that are currently relying on this account:</p>
-        [
-            {{#if approved_clients.length}}
-              {{#each approved_clients}}
-                {{#if @first}}
-                  {{this}}
-                {{else}}
-                  ,
-                  {{this}}
-                {{/if}}
-              {{/each}}
-            {{else}}
+  const form = document.querySelector("#form");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const formData = new FormData(form);
+    const payload = Object.fromEntries(formData.entries());
+    try {
+      await _fetch(form.action, payload);
+      toast("Your personal info is successfully updated.");
+      setTimeout(() => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const backParam = urlParams.get("back");
+        const target = new URL("/home", window.location.origin);
+        if (backParam && backParam !== "null" && backParam !== "undefined") {
+          target.searchParams.set("back", backParam);
+        }
+        window.location.href = target.toString();
+      }, 2000);
+    } catch (err) {
+      toast(err.message || String(err));
+    }
+  });
 
-            {{/if}}
-          ]
-      <form id="form" action='auth/account' method="post" class="center">
-        <div class="buttons center">
-          <md-outlined-select
-           label="Account status"
-           name="status"
-           id="status-select">
-            {{#each statuses}}
-            <md-select-option value="{{this.value}}">
-              <div slot="headline">{{this.string}}</div>
-            </md-select-option>
-            {{/each}}
-          </md-outlined-select>
-          {{#if demo_account}}
-          <p class="instructions">You can't edit personal information of <code>demo@example.com</code>.</p>
-          {{/if}}
-          <md-outlined-text-field
-            label="First Name"
-            class="buttons"
-            name="given_name"
-            pattern="[0-9a-zA-Z_\-]{0,12}"
-            value="{{given_name}}"
-            {{#if demo_account}}disabled{{/if}}
-            required>
-          </md-outlined-text-field>
-          <md-outlined-text-field
-            label="Last Name"
-            pattern="[0-9a-zA-Z_\-]{0,12}"
-            class="buttons"
-            name="family_name"
-            value="{{family_name}}"
-            {{#if demo_account}}disabled{{/if}}
-            required>
-          </md-outlined-text-field>
-        </div>
-        <div class="buttons center">
-          <md-outlined-text-field
-            type="url"
-            label="Profile photo URL"
-            class="buttons"
-            name="picture"
-            value="{{picture}}"
-            {{#if demo_account}}disabled{{/if}}
-            required >
-          </md-outlined-text-field>
-          <img src="{{picture}}" class="picture">
-        </div>
-        <md-filled-button type="submit">Update Personal Info</md-filled-button>
-      </form>
-      <md-filled-button href="/auth/signout">Sign out</md-filled-button>
-      <md-filled-button href="{{backURL}}">Visit the RP to try FedCM</md-filled-button>
-    </main>
-    <div id="snackbar"></div>
-    <script type="module">
-      import { _fetch, registerCredential, unregisterCredential, toast } from '/client.js';
-      import { html, render } from 'https://unpkg.com/lit-html@1.0.0/lit-html.js?module';
-      
-      const _form = document.querySelector('#form');
+  const configURL = `${window.location.origin}/fedcm.json`;
 
-      // Updated Account Status dropdown selection
-      document.addEventListener('DOMContentLoaded', () => {
-        const statusSelect = document.getElementById('status-select');
-        statusSelect.value = '{{status}}';
+  const registerBtn = document.querySelector("#register-idp");
+  registerBtn?.addEventListener("click", async () => {
+    if (typeof window.IdentityProvider?.register !== "function") {
+      toast(
+        "IdentityProvider.register() is not available. Enable chrome://flags/#fedcm-idp-registration."
+      );
+      return;
+    }
+    try {
+      await window.IdentityProvider.register(configURL);
+      toast(`Registered ${configURL} as a FedCM IdP.`);
+    } catch (err) {
+      toast(err?.message || "IdP registration failed.");
+    }
+  });
+
+  const unregisterBtn = document.querySelector("#unregister-idp");
+  unregisterBtn?.addEventListener("click", async () => {
+    if (typeof window.IdentityProvider?.unregister !== "function") {
+      toast(
+        "IdentityProvider.unregister() is not available. Enable chrome://flags/#fedcm-idp-registration."
+      );
+      return;
+    }
+    try {
+      await window.IdentityProvider.unregister(configURL);
+      toast(`Unregistered ${configURL}.`);
+    } catch (err) {
+      toast(err?.message || "IdP unregistration failed.");
+    }
+  });
+
+  const pushAccountsBtn = document.querySelector("#push-accounts");
+  pushAccountsBtn?.addEventListener("click", async () => {
+    if (typeof navigator.login?.setStatus !== "function") {
+      toast(
+        "navigator.login.setStatus() is not available. Enable chrome://flags/#fedcm-lightweight-mode."
+      );
+      return;
+    }
+    const { accountId, accountName, accountEmail, accountPicture } =
+      pushAccountsBtn.dataset;
+    const account = {
+      id: accountId,
+      name: accountName,
+      email: accountEmail,
+    };
+    if (accountPicture) {
+      account.picture = accountPicture;
+    }
+    let accountsRead = false;
+    try {
+      await navigator.login.setStatus("logged-in", {
+        get accounts() {
+          accountsRead = true;
+          return [account];
+        },
       });
-      
-      _form.addEventListener('submit', e => {
-        e.preventDefault();
-        const form = new FormData(e.target);
-        const cred = {};
-        form.forEach((v, k) => cred[k] = v);
-        _fetch(e.target.action, cred)
-        .then(user => {
-          toast('Your personal info is successfully updated.');
-          setTimeout(() => {
-              // Get the current URL's query parameters
-            const urlParams = new URLSearchParams(window.location.search);
-            // Extract the 'back' parameter
-            const backParam = urlParams.get('back');
-            
-            // Construct the redirect URL with the 'back' parameter
-            let redirectUrl = '/home' + (backParam && backParam !== 'null' && backParam !== 'undefined' ? 
-                                         `?back=${backParam}` : '' );
-            
-            console.log(redirectUrl)
-
-            location.href = redirectUrl;           
-          }, 2000);
-        })
-        .catch(e => toast(e));
-      });
-
-    </script>
-  </body>
-</html>
+      if (!accountsRead) {
+        toast(
+          "Login status set, but account push was ignored. Enable chrome://flags/#fedcm-lightweight-mode."
+        );
+        return;
+      }
+      toast("Pushed account metadata via navigator.login.setStatus().");
+    } catch (err) {
+      toast(
+        err?.message ||
+          "Failed to push account metadata. Enable chrome://flags/#fedcm-lightweight-mode."
+      );
+    }
+  });
+</script>

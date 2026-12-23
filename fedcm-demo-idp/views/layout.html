@@ -1,0 +1,63 @@
+<!--
+ Copyright 2026 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+
+ NOTE: This is not an officially supported Google product
+-->
+<!DOCTYPE html>
+<html lang="en" data-role="{{role}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{idpName}}</title>
+    <meta name="description" content="{{idpName}}" />
+    <link id="favicon" rel="icon" href="{{idpLogo}}" type="image/png" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="top-app-bar">
+      <div class="brand">
+        <img src="{{idpLogo}}" alt="" class="brand-logo" />
+        <span class="title">{{idpName}}</span>
+      </div>
+      <a
+        id="code"
+        class="icon-btn"
+        href="{{code_source}}"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="View source code"
+      >
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <polyline points="16 18 22 12 16 6"></polyline>
+          <polyline points="8 6 2 12 8 18"></polyline>
+        </svg>
+      </a>
+    </header>
+    <main class="content center">
+      {{{body}}}
+    </main>
+    <div id="snackbar" role="status" aria-live="polite"></div>
+  </body>
+</html>
