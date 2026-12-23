@@ -132,6 +132,16 @@ function createAuthRouter({ config, store, keyManager }) {
     return parsed !== null && config.allowedOrigins.has(parsed);
   };
 
+  const fedcmCors = (req, res, next) => {
+    const currentOrigin = parseOriginHeader(req.headers.origin);
+    if (currentOrigin && isValidOrigin(currentOrigin)) {
+      res.setHeader("Access-Control-Allow-Origin", currentOrigin);
+      res.setHeader("Access-Control-Allow-Credentials", "true");
+      res.vary("Origin");
+    }
+    return next();
+  };
+
   const resolveAuthorizedAccount = (sessionUser, requestedAccountId) => {
     if (typeof requestedAccountId !== "string" || requestedAccountId === "") {
       return null;
@@ -258,6 +268,7 @@ function createAuthRouter({ config, store, keyManager }) {
     }
 
     req.session.username = username;
+    delete req.session["signed-in"];
     return res.json(user);
   });
 
@@ -373,7 +384,13 @@ function createAuthRouter({ config, store, keyManager }) {
   router.get("/metadata", fedcmCsrfCheck, (req, res) => {
     const clientId =
       typeof req.query.client_id === "string" ? req.query.client_id : "";
-    const clientIsThirdParty = Boolean(clientId) && clientId !== config.rpUrl;
+    const topFrameOrigin =
+      typeof req.query.top_frame_origin === "string"
+        ? req.query.top_frame_origin
+        : "";
+    const clientIsThirdParty = Boolean(
+      clientId && topFrameOrigin && clientId !== topFrameOrigin
+    );
 
     return res.json({
       privacy_policy_url: `${config.rpUrl}/privacy_policy.html`,
@@ -417,7 +434,12 @@ function createAuthRouter({ config, store, keyManager }) {
     return res.json({ token });
   });
 
-  router.post("/idtokens", fedcmCsrfCheck, apiSessionCheck, async (req, res) => {
+  router.post(
+    "/idtokens",
+    fedcmCors,
+    fedcmCsrfCheck,
+    apiSessionCheck,
+    async (req, res) => {
     const validated = validateAssertionRequest(req, res);
     if (!validated) {
       return;
@@ -451,6 +473,7 @@ function createAuthRouter({ config, store, keyManager }) {
    */
   router.post(
     "/id-assertion-json-response",
+    fedcmCors,
     fedcmCsrfCheck,
     apiSessionCheck,
     async (req, res) => {
@@ -496,7 +519,12 @@ function createAuthRouter({ config, store, keyManager }) {
     }
   );
 
-  router.post("/disconnect", fedcmCsrfCheck, apiSessionCheck, (req, res) => {
+  router.post(
+    "/disconnect",
+    fedcmCors,
+    fedcmCsrfCheck,
+    apiSessionCheck,
+    (req, res) => {
     const { account_hint, client_id } = req.body || {};
 
     const currentOrigin = parseOriginHeader(req.headers.origin);

@@ -81,13 +81,13 @@ const SCOPE_DESCRIPTIONS = Object.freeze({
   profile: "Read your basic profile information",
 });
 
-function buildCsp(cspNonce, frameAncestors) {
+function buildCsp(cspNonce, frameAncestors, connectSrc = "'self'") {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${cspNonce}'`,
     "style-src 'self'",
     "img-src 'self' https: http://localhost:* http://127.0.0.1:* data:",
-    "connect-src 'self'",
+    `connect-src ${connectSrc}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -125,7 +125,7 @@ function createApp(env = process.env) {
 
   // Security headers and per-request CSP nonce.
   app.use((req, res, next) => {
-    const cspNonce = crypto.randomBytes(16).toString("base64");
+    const cspNonce = crypto.randomBytes(16).toString("base64url");
     res.locals.cspNonce = cspNonce;
     res.locals.role = config.role;
     res.locals.idpName = config.theme.name;
@@ -146,6 +146,7 @@ function createApp(env = process.env) {
   app.use((req, res, next) => {
     const forwardedProto = req.get("x-forwarded-proto");
     if (
+      config.origin.startsWith("https://") &&
       forwardedProto &&
       forwardedProto.split(",")[0].trim().toLowerCase() !== "https"
     ) {
@@ -203,11 +204,7 @@ function createApp(env = process.env) {
 
   app.get("/.well-known/web-identity", (req, res) => {
     return res.json({
-      provider_urls: [
-        `${config.origin}/fedcm.json`,
-        `${config.origin}/fedcm-json-response.json`,
-        `${config.origin}/fedcm-response-metric.json`,
-      ],
+      provider_urls: [`${config.origin}/fedcm.json`],
       accounts_endpoint: "/auth/accounts",
       login_url: "/",
       privacy_policy_url: `${config.origin}/privacy_policy.html`,
@@ -394,9 +391,11 @@ function createApp(env = process.env) {
   });
 
   app.get("/iframe", (req, res) => {
+    const connectSrc =
+      config.role === "idp2" ? `'self' ${config.idp1Url}` : "'self'";
     res.setHeader(
       "Content-Security-Policy",
-      buildCsp(res.locals.cspNonce, config.rpUrl)
+      buildCsp(res.locals.cspNonce, config.rpUrl, connectSrc)
     );
 
     if (config.role === "idp2") {

@@ -79,6 +79,25 @@ function parseRequiredOrigin(env, key) {
   }
 }
 
+function pickRawPort(role, env) {
+  const rolePort = role === "idp2" ? env.IDP2_PORT : env.IDP1_PORT;
+  if (
+    rolePort !== undefined &&
+    rolePort !== null &&
+    String(rolePort).trim() !== ""
+  ) {
+    return rolePort;
+  }
+  if (
+    env.PORT !== undefined &&
+    env.PORT !== null &&
+    String(env.PORT).trim() !== ""
+  ) {
+    return env.PORT;
+  }
+  return 8080;
+}
+
 function loadConfig(env = process.env) {
   const role = env.IDP_ROLE || "idp1";
   if (role !== "idp1" && role !== "idp2") {
@@ -99,8 +118,7 @@ function loadConfig(env = process.env) {
   const idp2Url = parseRequiredOrigin(env, "IDP2_URL");
   const origin = role === "idp2" ? idp2Url : idp1Url;
 
-  const rawPort =
-    (role === "idp2" ? env.IDP2_PORT : env.IDP1_PORT) || env.PORT || 8080;
+  const rawPort = pickRawPort(role, env);
   const port = Number(rawPort);
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Error(`Invalid port value: "${rawPort}"`);
