@@ -141,13 +141,14 @@ class UserStore {
   }
 }
 
+const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
+
 /**
- * Allows only https: avatar URLs or single-leading-slash relative paths.
+ * Allows only valid https: avatar URLs with no ASCII control characters.
  */
 function sanitizePictureUrl(raw) {
-  if (typeof raw !== "string" || !raw) return "";
-  if (/^\/(?!\/)/.test(raw) && !raw.includes("\\")) {
-    return raw;
+  if (typeof raw !== "string" || !raw || CONTROL_CHAR_RE.test(raw)) {
+    return "";
   }
   try {
     const parsed = new URL(raw);
@@ -158,14 +159,30 @@ function sanitizePictureUrl(raw) {
 }
 
 /**
- * Prevents open redirects by allowing only single-leading-slash relative paths.
+ * Prevents open redirects by rejecting control characters, backslashes, and
+ * non-relative URLs, then normalizing against a dummy origin.
  */
 function getSafeRedirectPath(raw) {
-  if (typeof raw !== "string") return "/";
-  if (!/^\/(?!\/)/.test(raw) || raw.includes("\\")) {
+  if (
+    typeof raw !== "string" ||
+    CONTROL_CHAR_RE.test(raw) ||
+    !/^\/(?!\/)/.test(raw) ||
+    raw.includes("\\")
+  ) {
     return "/";
   }
-  return raw;
+  try {
+    const parsed = new URL(raw, "https://rp.invalid");
+    if (
+      parsed.origin !== "https://rp.invalid" ||
+      !/^\/(?!\/)/.test(parsed.pathname)
+    ) {
+      return "/";
+    }
+    return parsed.pathname + parsed.search + parsed.hash;
+  } catch {
+    return "/";
+  }
 }
 
 /**
@@ -208,11 +225,12 @@ function createSessionCheck(userStore) {
 function securityHeaders({ idp1Url, idp2Url }) {
   const csp = [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline' ${idp1Url} ${idp2Url}`,
-    "style-src 'self' 'unsafe-inline'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self'",
     "img-src 'self' https:",
     `connect-src 'self' ${idp1Url} ${idp2Url}`,
     `frame-src ${idp1Url} ${idp2Url}`,
+    "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'self'",
   ].join("; ");

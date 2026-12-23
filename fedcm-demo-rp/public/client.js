@@ -72,6 +72,18 @@ export async function signOutAndRedirect(
   location.href = `/signout?back=${encodeURIComponent(backPath)}`;
 }
 
+function parseSafeHttpsUrl(raw) {
+  if (typeof raw !== "string" || !raw || /[\u0000-\u001F\u007F]/.test(raw)) {
+    return null;
+  }
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Safely renders the signed-in profile card using DOM APIs (no innerHTML XSS).
  */
@@ -88,9 +100,10 @@ export function renderSignedIn(
   status.textContent = "You are signed in!";
   container.appendChild(status);
 
-  if (user.picture) {
+  const safePictureUrl = parseSafeHttpsUrl(user.picture);
+  if (safePictureUrl) {
     const img = document.createElement("img");
-    img.src = user.picture;
+    img.src = safePictureUrl;
     img.alt = user.name ? `${user.name} avatar` : "User avatar";
     img.className = "picture";
     container.appendChild(img);

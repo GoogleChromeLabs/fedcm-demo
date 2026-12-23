@@ -37,13 +37,27 @@ const DEFAULT_CODE_SOURCE = "https://github.com/GoogleChromeLabs/fedcm-demo";
 
 function normalizeOrigin(raw, envName) {
   if (!raw || typeof raw !== "string") return "";
+  let url;
   try {
-    const url = new URL(raw);
-    return url.origin;
+    url = new URL(raw);
   } catch {
     throw new Error(`Invalid URL for ${envName}: ${raw}`);
   }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new Error(`Invalid URL scheme for ${envName}: ${raw}`);
+  }
+  return url.origin;
 }
+
+const saveSession = (req) =>
+  new Promise((resolve, reject) =>
+    req.session.save((err) => (err ? reject(err) : resolve()))
+  );
+
+const regenerateSession = (req) =>
+  new Promise((resolve, reject) =>
+    req.session.regenerate((err) => (err ? reject(err) : resolve()))
+  );
 
 function issueNonce(req) {
   const value = crypto.randomBytes(16).toString("base64url");
@@ -85,13 +99,33 @@ function createApp(options = {}) {
     options.idp2JwksUrl ??
     process.env.IDP2_JWKS_URL ??
     `${idp2Url}/.well-known/jwks.json`;
-  const cookieSecure = options.cookieSecure ?? true;
+  const cookieSecure = options.cookieSecure ?? rpUrl.startsWith("https:");
 
   // Remote JWK sets for ES256 ID token verification against each allowed IdP.
   const jwksByIssuer = new Map([
     [idp1Url, createRemoteJWKSet(new URL(idp1JwksUrl))],
     [idp2Url, createRemoteJWKSet(new URL(idp2JwksUrl))],
   ]);
+
+  // Synchronous atomic replay guard (defense-in-depth alongside immediate session.save()).
+  const consumedNonces = new Map();
+  const MAX_CONSUMED_NONCES = 2000;
+  function claimNonceOnce(nonceKey, expiresAt) {
+    const now = Date.now();
+    if (consumedNonces.has(nonceKey)) {
+      return false;
+    }
+    if (consumedNonces.size >= MAX_CONSUMED_NONCES) {
+      for (const [k, exp] of consumedNonces) {
+        if (exp <= now) consumedNonces.delete(k);
+      }
+      if (consumedNonces.size >= MAX_CONSUMED_NONCES) {
+        consumedNonces.delete(consumedNonces.keys().next().value);
+      }
+    }
+    consumedNonces.set(nonceKey, expiresAt);
+    return true;
+  }
 
   const userStore = new UserStore(1000);
   const sessionStore = new MemorySessionStore({
@@ -146,7 +180,8 @@ function createApp(options = {}) {
     const { token: raw_token, multi_idp } = req.body || {};
 
     const storedNonce = req.session.nonce;
-    // Immediately invalidate the nonce so it can only be used once.
+    // Immediately invalidate the nonce and persist before any async JWKS/JWT work
+    // to prevent concurrent one-time nonce replay (TOCTOU).
     delete req.session.nonce;
 
     if (
@@ -155,10 +190,16 @@ function createApp(options = {}) {
       typeof storedNonce.expiresAt !== "number" ||
       storedNonce.expiresAt <= Date.now()
     ) {
+      await saveSession(req);
       return res.status(401).json({ error: "Missing or expired nonce." });
     }
 
     const expectedNonce = storedNonce.value;
+    if (!claimNonceOnce(`${req.sessionID}|${expectedNonce}`, storedNonce.expiresAt)) {
+      await saveSession(req);
+      return res.status(401).json({ error: "Missing or expired nonce." });
+    }
+    await saveSession(req);
 
     try {
       // Extract the signed JWT string. For structured JSON assertion responses,
@@ -194,6 +235,7 @@ function createApp(options = {}) {
         issuer: validIssuers,
         audience: rpUrl,
         algorithms: ["ES256"],
+        requiredClaims: ["exp"],
       });
 
       if (
@@ -215,6 +257,8 @@ function createApp(options = {}) {
         picture: typeof payload.picture === "string" ? payload.picture : "",
       });
 
+      // Regenerate session ID on authentication to prevent session fixation.
+      await regenerateSession(req);
       req.session.user_id = user.user_id;
       req.session.username = user.username;
       req.session.name = user.name;

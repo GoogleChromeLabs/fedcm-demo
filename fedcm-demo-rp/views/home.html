@@ -25,7 +25,7 @@
 >
   <p class="signed-in-status">You are signed in!</p>
   {{#if picture}}
-  <img src="{{picture}}" alt="{{name}} avatar" class="picture" />
+  <img src="{{picture}}" alt="{{#if name}}{{name}} avatar{{else}}User avatar{{/if}}" class="picture" />
   {{/if}}
   <p class="profile-name">{{#if name}}{{name}} ({{username}}){{else}}{{username}}{{/if}}</p>
   <p class="instructions">Issuer: {{iss}}</p>
