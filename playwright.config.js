@@ -23,28 +23,27 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   webServer: {
     command: 'npm start',
-    url: 'https://fedcm-demo-rp.localhost:8443/',
-    ignoreHTTPSErrors: true,
+    port: 8443,
     reuseExistingServer: !process.env.CI,
     timeout: 120 * 1000,
   },
   testDir: './tests',
-  /* Run tests in files in parallel */
-  fullyParallel: true,
+  testMatch: '**/*.spec.js',
+  /* Run tests sequentially because demo servers share in-memory demo stores. */
+  fullyParallel: false,
+  workers: 1,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
   /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
-  /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 1 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: 'html',
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
-    // As of Chrome 143, some of the FedCM data isn't yet exposed to CDP
-    headless: false,
+    // Run headless in CI and headed locally so FedCM browser UI is inspectable.
+    headless: !!process.env.CI,
     ignoreHTTPSErrors: true,
   },
 
