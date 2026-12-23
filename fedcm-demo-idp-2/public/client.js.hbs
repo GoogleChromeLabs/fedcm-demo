@@ -85,7 +85,7 @@ export const queryBack = () => {
 export const getUserInfo = async () => {
   if (window.IdentityProvider && IdentityProvider.getUserInfo) {
     const user_info = await IdentityProvider.getUserInfo({
-      configURL: IDP_ORIGIN,
+      configURL: `${IDP_ORIGIN}/fedcm.json`,
       clientId: CLIENT_ID,
     });
     if (user_info.length > 0) {

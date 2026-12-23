@@ -333,8 +333,8 @@ app.get("/client.js", (req, res) => {
   res.setHeader("Content-Type", "application/javascript");
   res.set("Access-Control-Allow-Origin", "*");
   res.set("Set-cookie", "test");
-  return res.sendFile(path.join(__dirname, "public", "client.js"), {
-    idp_origin: process.env.IDP1_URL,
+  return res.render(path.join(__dirname, "public", "client.js.hbs"), {
+    idp_origin: process.env.IDP2_URL,
     rp_origin: process.env.RP_URL,
   });
 });
