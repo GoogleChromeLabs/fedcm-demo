@@ -17,16 +17,16 @@
  *
  * NOTE: This is not an officially supported Google product
  */
-const low = require('lowdb');
 const fs = require('fs');
+const path = require('path');
+const { open } = require('lowdb');
 
-if (!fs.existsSync('./.data')) {
-  fs.mkdirSync('./.data');
+const dataDir = path.join(__dirname, '..', '.data');
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
 }
 
-const FileSync = require('lowdb/adapters/FileSync');
-const adapter = new FileSync('.data/db.json');
-const db = low(adapter);
+const db = open(path.join(dataDir, 'db.jsonl'), { users: [] });
 
 function csrfCheck(req, res, next) {
   if (req.header('X-Requested-With') === 'XMLHttpRequest' ||
@@ -46,28 +46,31 @@ function sessionCheck(req, res, next) {
     res.status(401).json({ error: 'not signed in.' });
     return;
   }
-  const user = db.get('users').find({ user_id: req.session.user_id }).value();
+  const user = db.data.users.find((u) => u.user_id === req.session.user_id);
   if (!user) {
     return res.status(401).json({ error: 'User not found.' });
   }
-  res.locals.user = user;
+  res.locals.user = JSON.parse(JSON.stringify(user));
 
   next();
 };
 
 function getUser(user_id, username = '', name = '', picture = '') {
-    // See if account already exists
-  let user = db.get('users').find({ user_id }).value();
-  // If user entry is not created yet, create one
-  if (!user) {
-    user = {
-      user_id,
-      username,
-      name,
-      picture
-    };
-    db.get('users').push(user).write();
+  // See if account already exists
+  const existing = db.data.users.find((u) => u.user_id === user_id);
+  if (existing) {
+    return JSON.parse(JSON.stringify(existing));
   }
+  // If user entry is not created yet, create one
+  const user = {
+    user_id,
+    username,
+    name,
+    picture
+  };
+  db.update((draft) => {
+    draft.users.push(user);
+  });
   return user;
 }
 
