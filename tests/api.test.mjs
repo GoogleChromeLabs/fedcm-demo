@@ -358,6 +358,11 @@ describe('FedCM Demo API & Security Integration Tests', () => {
         wellKnown.accounts_endpoint || Array.isArray(wellKnown.provider_urls),
         `${label} /.well-known/web-identity must declare accounts_endpoint or provider_urls`,
       );
+      assert.equal(
+        wellKnown.login_url,
+        '/login',
+        `${label} /.well-known/web-identity must point login_url to /login`,
+      );
 
       for (const configPath of [
         '/fedcm.json',
@@ -372,13 +377,49 @@ describe('FedCM Demo API & Security Integration Tests', () => {
           config.id_assertion_endpoint,
           `${label} ${configPath} missing id_assertion_endpoint`,
         );
-        assert.ok(config.login_url, `${label} ${configPath} missing login_url`);
+        assert.equal(
+          config.login_url,
+          '/login',
+          `${label} ${configPath} must point login_url to /login`,
+        );
         assert.equal(
           config.supports_use_other_account,
           true,
           `${label} ${configPath} must set top-level supports_use_other_account: true`,
         );
       }
+
+      // Dedicated /login renders the Sign-in form even when already signed in,
+      // and /reauth renders a visible readonly autocomplete="username" input.
+      const signedInCookie = await signInIdp(baseUrl, 'demo@example.com');
+      const loginRes = await fetch(`${baseUrl}/login`, {
+        headers: { Cookie: signedInCookie },
+        redirect: 'manual',
+      });
+      assert.equal(
+        loginRes.status,
+        200,
+        `${label} GET /login must render Sign-in form without redirecting when signed in`,
+      );
+      const loginHtml = await loginRes.text();
+      assert.match(loginHtml, /<h2>Sign-in<\/h2>/);
+      assert.ok(loginHtml.includes('demo@example.com'));
+
+      const reauthRes = await fetch(`${baseUrl}/reauth`, {
+        headers: { Cookie: signedInCookie },
+      });
+      assert.equal(reauthRes.status, 200, `${label} GET /reauth`);
+      const reauthHtml = await reauthRes.text();
+      assert.doesNotMatch(
+        reauthHtml,
+        /<input[^>]*type="hidden"[^>]*name="username"/i,
+        `${label} /reauth must not use a hidden username input`,
+      );
+      assert.match(
+        reauthHtml,
+        /<input[^>]*type="text"[^>]*name="username"[^>]*autocomplete="username"[^>]*readonly/is,
+        `${label} /reauth must render a visible readonly text username input with autocomplete="username"`,
+      );
     }
   });
 

@@ -31,7 +31,7 @@ async function signInIdp(
   page,
   { idpUrl = IDP1_URL, username = 'demo@example.com', status = 'signed_in' } = {},
 ) {
-  await page.goto(idpUrl);
+  await page.goto(`${idpUrl}/login`);
   await expect(page.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
 
   await page.locator('input[name="username"]').fill(username);
@@ -294,13 +294,12 @@ test.describe('FedCM E2E Suite', () => {
       const idpPage = await idpPagePromise;
       await idpPage.waitForLoadState('domcontentloaded');
 
-      await expect(idpPage.getByRole('link', { name: 'Sign out' })).toBeVisible();
-      await idpPage.getByRole('link', { name: 'Sign out' }).click();
-
+      await expect(idpPage).toHaveURL(/\/login(?:\?|$)/);
       await expect(idpPage.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
       await idpPage.locator('input[name="username"]').fill('demo@example.com');
       await idpPage.getByRole('button', { name: 'Continue' }).click();
       await expect(idpPage.getByText('Enter a password')).toBeVisible();
+      await expect(idpPage.locator('input[type="text"][name="username"][readonly]')).toHaveValue('demo@example.com');
       await idpPage.locator('select[name="status"]').selectOption('signed_in');
       await idpPage.getByRole('button', { name: 'Sign-In', exact: true }).click();
 
@@ -371,7 +370,7 @@ test.describe('FedCM E2E Suite', () => {
     }
   });
 
-  test('5. Domain Hint Active (/domain-hint) filters account with no unexpected popup', async ({ page }) => {
+  test('5. Domain Hint Active (/domain-hint) filters account with no unexpected popup and supports switching via /login popup', async ({ page }) => {
     await signInIdp(page, {
       idpUrl: IDP1_URL,
       username: 'demo@allowed-domain.example',
@@ -398,6 +397,41 @@ test.describe('FedCM E2E Suite', () => {
     } finally {
       page.context().off('page', onPopup);
       await fedcm.dispose();
+    }
+
+    // Now start signed in with a non-matching domain account and verify Chrome
+    // opens the dedicated /login popup so the user can switch accounts directly.
+    await signInIdp(page, {
+      idpUrl: IDP1_URL,
+      username: 'demo@example.com',
+    });
+
+    const switchFedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/domain-hint`);
+      const popupPromise = page.context().waitForEvent('page');
+      await page.locator('#sign-in').click();
+
+      const idpPopup = await popupPromise;
+      await idpPopup.waitForLoadState('domcontentloaded');
+      await expect(idpPopup).toHaveURL(/\/login(?:\?|$)/);
+      await expect(idpPopup.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
+
+      await idpPopup.locator('input[name="username"]').fill('demo@allowed-domain.example');
+      await idpPopup.getByRole('button', { name: 'Continue' }).click();
+      await expect(idpPopup.getByText('Enter a password')).toBeVisible();
+      await idpPopup.getByRole('button', { name: 'Sign-In', exact: true }).click();
+
+      const switchedDialog = await switchFedcm.waitForDialog({
+        dialogType: 'AccountChooser',
+      });
+      expect(switchedDialog.accounts.length).toBe(1);
+      expect(switchedDialog.accounts[0].email).toBe('demo@allowed-domain.example');
+
+      await switchFedcm.selectAccount(switchedDialog.dialogId, 0);
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+    } finally {
+      await switchFedcm.dispose();
     }
   });
 

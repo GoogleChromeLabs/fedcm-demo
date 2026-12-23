@@ -17,7 +17,17 @@
 -->
 <h2>Enter a password</h2>
 <form id="form" method="POST" action="/auth/password" class="form-card">
-  <input type="hidden" name="username" value="{{username}}" />
+  <div class="field">
+    <label for="username">Username</label>
+    <input
+      id="username"
+      type="text"
+      name="username"
+      value="{{username}}"
+      autocomplete="username"
+      readonly
+    />
+  </div>
   <div class="field">
     <label for="password">Password</label>
     <input

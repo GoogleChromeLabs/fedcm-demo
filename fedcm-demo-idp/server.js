@@ -206,7 +206,7 @@ function createApp(env = process.env) {
     return res.json({
       provider_urls: [`${config.origin}/fedcm.json`],
       accounts_endpoint: "/auth/accounts",
-      login_url: "/",
+      login_url: "/login",
       privacy_policy_url: `${config.origin}/privacy_policy.html`,
       terms_of_service_url: `${config.origin}/terms_of_service.html`,
       account_management_url: `${config.origin}/home`,
@@ -219,7 +219,7 @@ function createApp(env = process.env) {
       client_metadata_endpoint: "/auth/metadata",
       id_assertion_endpoint: "/auth/idtokens",
       disconnect_endpoint: "/auth/disconnect",
-      login_url: "/",
+      login_url: "/login",
       supports_use_other_account: true,
       branding: brandConfig,
     });
@@ -231,7 +231,7 @@ function createApp(env = process.env) {
       client_metadata_endpoint: "/auth/metadata",
       id_assertion_endpoint: "/auth/id-assertion-json-response",
       disconnect_endpoint: "/auth/disconnect",
-      login_url: "/",
+      login_url: "/login",
       supports_use_other_account: true,
       branding: brandConfig,
     });
@@ -244,7 +244,7 @@ function createApp(env = process.env) {
       id_assertion_endpoint: "/auth/idtokens",
       disconnect_endpoint: "/auth/disconnect",
       metrics_endpoint: "/auth/metrics",
-      login_url: "/",
+      login_url: "/login",
       supports_use_other_account: true,
       branding: brandConfig,
     });
@@ -305,6 +305,22 @@ function createApp(env = process.env) {
 
     return res.render("index.html", {
       backURL: back,
+    });
+  });
+
+  // Dedicated FedCM login_url: always renders the sign-in form so active-mode
+  // hint mismatches, session mismatches, and "Use another account" popups can
+  // switch accounts even when an IdP session already exists.
+  app.get("/login", (req, res) => {
+    const back = sanitizeBackUrl(req.query.back, config);
+    const currentUsername =
+      req.session.username && req.session["signed-in"]
+        ? req.session.username
+        : null;
+
+    return res.render("index.html", {
+      backURL: back,
+      currentUsername,
     });
   });
 

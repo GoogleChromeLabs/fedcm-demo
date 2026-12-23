@@ -17,6 +17,12 @@
 -->
 <h2>Sign-in</h2>
 <form id="form" method="POST" action="/auth/username" class="form-card">
+  {{#if currentUsername}}
+  <p class="instructions">
+    Currently signed in as <code>{{currentUsername}}</code>. Re-authenticate or
+    enter another account below to switch.
+  </p>
+  {{/if}}
   <div class="field">
     <label for="username">Username</label>
     <input
