@@ -1,0 +1,127 @@
+{{!--
+ Copyright 2026 Google LLC
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+
+ NOTE: This is not an officially supported Google product
+--}}
+<h2 class="center">FedCM RP Demo: Multiple Identity Providers (Passive)</h2>
+<p id="unsupported" class="warning hidden">
+  Your browser does not support FedCM.
+</p>
+<div id="profile" class="center"></div>
+<div id="login" class="center">
+  <p class="instructions">
+    Sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> and/or <a href="{{idp2_origin}}" target="_blank" rel="noopener noreferrer">IdP 2</a> to see accounts from both providers in one chooser.
+  </p>
+  <div class="button-row">
+    <a id="idp" class="btn btn-filled" href="{{idp_origin}}">Go to IdP 1</a>
+    <a class="btn btn-outlined" href="{{idp2_origin}}">Go to IdP 2</a>
+  </div>
+</div>
+
+<div class="accordion">
+  <details class="accordion-item" open>
+    <summary class="accordion-header">What's this demo?</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        A single passive-mode <code>navigator.credentials.get()</code> call can request accounts from multiple Identity Providers simultaneously. On disconnect, the RP uses the verified token's <code>iss</code> claim to target whichever IdP the user signed in with.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">Prerequisites</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Use Chrome 136+ (multiple IdPs in passive mode enabled by default) and sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> and/or <a href="{{idp2_origin}}" target="_blank" rel="noopener noreferrer">IdP 2</a>.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">How to implement</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Include multiple entries in the <code>identity.providers</code> array and pass <code>multi_idp: true</code> when verifying on the RP server:
+      </p>
+      <pre><code>const credential = await navigator.credentials.get({
+  identity: {
+    providers: [
+      { configURL: "{{idp2_origin}}/fedcm.json", clientId: "{{client_id}}", params: { nonce: "{{nonce}}" } },
+      { configURL: "{{idp_origin}}/fedcm.json", clientId: "{{client_id}}", params: { nonce: "{{nonce}}" } },
+    ],
+  },
+});</code></pre>
+    </div>
+  </details>
+</div>
+
+<script type="module">
+  import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
+
+  const clientId = "{{client_id}}";
+  const nonce = "{{nonce}}";
+
+  async function signIn() {
+    try {
+      loading.start();
+      const credential = await navigator.credentials.get({
+        identity: {
+          providers: [
+            {
+              configURL: "{{idp2_origin}}/fedcm.json",
+              clientId,
+              params: { nonce },
+            },
+            {
+              configURL: "{{idp_origin}}/fedcm.json",
+              clientId,
+              params: { nonce },
+            },
+          ],
+        },
+      });
+      const user = await postJson("/verify", {
+        token: credential.token,
+        multi_idp: true,
+      });
+      renderSignedIn($("#profile"), user, {
+        onSignOut: () => signOutAndRedirect("You are signed out."),
+        onDisconnect: async () => {
+          try {
+            await IdentityCredential.disconnect({
+              configURL: `${user.iss}/fedcm.json`,
+              clientId,
+              accountHint: user.sub,
+            });
+            await signOutAndRedirect("You are disconnected and signed out.");
+          } catch (err) {
+            console.error(err);
+            toast(err.message || "Account disconnection failed.");
+          }
+        },
+      });
+      $("#login").classList.add("hidden");
+    } catch (err) {
+      console.error(err);
+      toast(err.message);
+    } finally {
+      loading.stop();
+    }
+  }
+
+  if ("IdentityCredential" in window) {
+    await signIn();
+  } else {
+    $("#unsupported").classList.remove("hidden");
+  }
+</script>

@@ -1,5 +1,5 @@
-<!--
- Copyright 2025 Google LLC
+{{!--
+ Copyright 2026 Google LLC
 
  Licensed under the Apache License, Version 2.0 (the "License");
  you may not use this file except in compliance with the License.
@@ -13,61 +13,45 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 
-  NOTE: This is not an officially supported Google product
--->
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <title>FedCM RP Demo - Menu</title>
-  <meta name="description" content="FedCM RP Demo Menu">
-  <link id="favicon" rel="icon" href="/rp-logo.png" type="image/png">
-  <meta charset="utf-8">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+ NOTE: This is not an officially supported Google product
+--}}
+<h2 class="center">FedCM RP Demos</h2>
 
-  <link rel="stylesheet" href="/bundle.css">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-  <link rel="stylesheet" href="https://unpkg.com/material-components-web@7.0.0/dist/material-components-web.min.css">
-  <script src="components-bundle.js" type="module"></script>
-</head>
-<body class="mdc-typography">
- <header class="top-app-bar">
-   <div style="display: flex; align-items: center;">
-     <span class="title">Menu</span>
-   </div>
-   <md-icon-button id="code" href="{{code_source}}"><md-icon>code</md-icon></md-icon-button>
- </header>
-<main class="content">
-  <h2 class="center">Features</h2>
-  <md-list>
-    <a href="/"><md-list-item>Passive Mode</md-list-item></a>
-    <a href="/active-mode"><md-list-item>Active Mode</md-list-item></a>
-    <a href="/multi-idp"><md-list-item>Multiple Identity Providers (Passive)</md-list-item></a>
-    <a href="/multi-idp-active"><md-list-item>Multiple Identity Providers (Active)</md-list-item></a>
-    <!-- <a href="/domain-hint"><md-list-item>Domain Hint (Active)</md-list-item></a> -->
-    <a href="/domain-hint-passive"><md-list-item>Domain Hint (Passive)</md-list-item></a>
-    <a href="/alternative-fields"><md-list-item>Alternative Fields</md-list-item></a>
-    <a href="/authorization"><md-list-item>Authorization (Continuation API)</md-list-item></a>
-    <a href="/iframe"><md-list-item>FedCM in iFrame</md-list-item></a>
-    <a href="/json-response"><md-list-item>JSON response in ID assertion</md-list-item></a>
-    <a href="/fedcm-from-autofill"><md-list-item>FedCM from Autofill</md-list-item></a>
-    <a href="/metrics"><md-list-item>FedCM Metrics Endpoint</md-list-item></a>
-  </md-list>
+<nav class="menu-section" aria-label="Core FedCM flows">
+  <h3>Core Flows</h3>
+  <ul class="menu-list">
+    <li><a href="/"><span>Passive Mode</span><span class="menu-desc">Automatic widget on page load</span></a></li>
+    <li><a href="/active-mode"><span>Active Mode</span><span class="menu-desc">Button-triggered modal flow</span></a></li>
+    <li><a href="/multi-idp"><span>Multiple Identity Providers (Passive)</span><span class="menu-desc">IdP 1 &amp; IdP 2 together</span></a></li>
+    <li><a href="/multi-idp-active"><span>Multiple Identity Providers (Active)</span><span class="menu-desc">Button-triggered multi-IdP</span></a></li>
+  </ul>
+</nav>
 
-  <h2 class="center">Identity Providers</h2>
-  <md-list>
-    <a href="{{idp_origin}}" target="_blank"><md-list-item>IdP 1</md-list-item></a>
-    <a href="{{idp2_origin}}" target="_blank"><md-list-item>IdP 2</md-list-item></a>
-  </md-list>
-</main>
-<script type="module">
-  const codeButton = document.getElementById('code'); 
-  codeButton.addEventListener('click', () => {
-    const url = codeButton.getAttribute('href');
-    if (url) {
-      window.open(url, '_blank', 'noopener,noreferrer');
-    }
-  });
-</script>
-</body>
-</html>
+<nav class="menu-section" aria-label="Filtering and customization demos">
+  <h3>Filtering &amp; Customization</h3>
+  <ul class="menu-list">
+    <li><a href="/domain-hint"><span>Domain Hint (Active)</span><span class="menu-desc">Filter accounts by domain</span></a></li>
+    <li><a href="/domain-hint-passive"><span>Domain Hint (Passive)</span><span class="menu-desc">Passive domain filtering</span></a></li>
+    <li><a href="/alternative-fields"><span>Alternative Fields</span><span class="menu-desc">Request username &amp; tel</span></a></li>
+    <li><a href="/button"><span>Personalized Sign-In Button</span><span class="menu-desc">IdentityProvider.getUserInfo()</span></a></li>
+  </ul>
+</nav>
+
+<nav class="menu-section" aria-label="Advanced and experimental demos">
+  <h3>Advanced &amp; Experimental</h3>
+  <ul class="menu-list">
+    <li><a href="/authorization"><span>Authorization (Continuation API)</span><span class="menu-desc">IdP continue_on pop-up</span></a></li>
+    <li><a href="/iframe"><span>FedCM in Cross-Origin Iframe</span><span class="menu-desc">Permissions Policy delegation</span></a></li>
+    <li><a href="/json-response"><span>JSON Response in ID Assertion</span><span class="menu-desc">Structured token object</span></a></li>
+    <li><a href="/fedcm-from-autofill"><span>FedCM from Autofill</span><span class="menu-desc">Conditional mediation</span></a></li>
+    <li><a href="/metrics"><span>FedCM Metrics Endpoint</span><span class="menu-desc">Browser metrics reporting</span></a></li>
+  </ul>
+</nav>
+
+<nav class="menu-section" aria-label="Identity Providers">
+  <h3>Identity Providers</h3>
+  <ul class="menu-list">
+    <li><a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer"><span>IdP 1</span><span class="menu-desc">{{idp_origin}}</span></a></li>
+    <li><a href="{{idp2_origin}}" target="_blank" rel="noopener noreferrer"><span>IdP 2</span><span class="menu-desc">{{idp2_origin}}</span></a></li>
+  </ul>
+</nav>

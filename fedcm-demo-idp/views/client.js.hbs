@@ -1,0 +1,103 @@
+/*
+ * @license
+ * Copyright 2026 Google LLC All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License
+ *
+ * NOTE: This is not an officially supported Google product
+ */
+
+const IDP_ORIGIN = "{{idp_origin}}";
+const CLIENT_ID = "{{rp_origin}}";
+const ALLOWED_BACK_ORIGINS = new Set([
+  "{{rp_origin}}",
+  "{{idp1_origin}}",
+  "{{idp2_origin}}",
+]);
+
+export const $ = document.querySelector.bind(document);
+
+let snackbarTimer;
+
+export const toast = (text) => {
+  const snackbar = document.getElementById("snackbar");
+  if (!snackbar) {
+    return;
+  }
+  clearTimeout(snackbarTimer);
+  snackbar.textContent = String(text);
+  snackbar.classList.add("show");
+  snackbarTimer = setTimeout(() => {
+    snackbar.classList.remove("show");
+  }, 3000);
+};
+
+export const _fetch = async (path, payload = "") => {
+  const headers = {
+    "X-Requested-With": "XMLHttpRequest",
+  };
+  let body = payload;
+  if (payload && !(payload instanceof FormData)) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(payload);
+  }
+  const res = await fetch(path, {
+    method: "POST",
+    credentials: "same-origin",
+    headers,
+    body,
+  });
+  if (res.ok) {
+    return res.json();
+  }
+  let message = `Request failed (${res.status})`;
+  try {
+    const result = await res.json();
+    if (result && result.error) {
+      message = result.error;
+    }
+  } catch {
+    // Response was not JSON.
+  }
+  throw new Error(message);
+};
+
+export const queryBack = () => {
+  const url = new URL(window.location.href);
+  const rawBack = url.searchParams.get("back");
+  if (!rawBack) {
+    return "";
+  }
+  try {
+    const backURL = new URL(rawBack);
+    if (ALLOWED_BACK_ORIGINS.has(backURL.origin)) {
+      return backURL.toString();
+    }
+  } catch {
+    // Ignore invalid back URLs.
+  }
+  return "";
+};
+
+export const getUserInfo = async () => {
+  if (window.IdentityProvider && typeof IdentityProvider.getUserInfo === "function") {
+    const userInfo = await IdentityProvider.getUserInfo({
+      configURL: `${IDP_ORIGIN}/fedcm.json`,
+      clientId: CLIENT_ID,
+    });
+    if (Array.isArray(userInfo) && userInfo.length > 0) {
+      return userInfo[0];
+    }
+  }
+  throw new Error("getUserInfo is not available");
+};

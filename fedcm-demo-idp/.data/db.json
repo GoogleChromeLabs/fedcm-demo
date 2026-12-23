@@ -1,33 +1,142 @@
 {
-  "users": [
+  "idp1": [
     {
       "username": "demo@example.com",
-      "id": "CD_xWHzeTxcBSrpgj0z5HRk2tnij-PNrBqYjV1sULaw",
+      "id": "idp1-elisa-beckett",
+      "email": "demo@example.com",
       "given_name": "Elisa",
       "family_name": "Beckett",
       "tel": "0123456789",
-      "email": "elisa_beckett@example.com",
       "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d",
       "approved_clients": [
-        "http://localhost:8081",
-        "https://fedcm-rp-demo.local",
-        "https://fedcm-rp-demo.localhost",
-        "https://fedcm-demo-rp.localhost",
-        "https://fedcm-demo-rp.localhost:8443"
+        "http://localhost:8080",
+        "https://fedcm-demo-rp.localhost:8443",
+        "https://fedcm-demo-rp.dev",
+        "https://fedcm-demo-rp-staging-743540596966.us-central1.run.app"
       ],
-      "credentials": [],
-      "status": "signed_in"
+      "status": "signed_in",
+      "login_hints": [
+        "demo@example.com",
+        "elisa"
+      ]
     },
     {
       "username": "hhjs@example.com",
+      "id": "idp1-bob-bro",
       "email": "hhjs@example.com",
-      "id": "SL-9Mv168OMjVdTooncr9FjZDggxgasj01VOsNPgWL0",
       "given_name": "Bob",
       "family_name": "Bro",
       "picture": "https://www.gravatar.com/avatar/185365c554618aad5b4662d52d7df772",
       "approved_clients": [],
-      "credentials": [],
-      "status": "signed_in"
+      "status": "signed_in",
+      "login_hints": [
+        "hhjs@example.com",
+        "bob"
+      ]
+    },
+    {
+      "username": "agektmr",
+      "id": "idp1-agektmr",
+      "email": "agektmr@example.com",
+      "given_name": "Eiji",
+      "family_name": "Kitamura",
+      "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d",
+      "approved_clients": [],
+      "status": "signed_in",
+      "login_hints": [
+        "agektmr",
+        "agektmr@example.com"
+      ]
+    },
+    {
+      "username": "john.doe",
+      "id": "idp1-john-doe",
+      "email": "john.doe@example.com",
+      "given_name": "John",
+      "family_name": "Doe",
+      "picture": "https://www.gravatar.com/avatar/185365c554618aad5b4662d52d7df772",
+      "approved_clients": [],
+      "status": "signed_in",
+      "login_hints": [
+        "john.doe",
+        "john.doe@example.com"
+      ]
+    },
+    {
+      "username": "demo@allowed-domain.example",
+      "id": "idp1-domain-demo",
+      "email": "demo@allowed-domain.example",
+      "given_name": "Domain",
+      "family_name": "Demo",
+      "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d",
+      "approved_clients": [],
+      "status": "signed_in",
+      "domain_hints": [
+        "allowed-domain.example"
+      ]
+    }
+  ],
+  "idp2": [
+    {
+      "username": "demo@example.com",
+      "id": "idp2-alex-rivera",
+      "email": "demo@example.com",
+      "given_name": "Alex",
+      "family_name": "Rivera",
+      "tel": "0123456789",
+      "picture": "https://www.gravatar.com/avatar/185365c554618aad5b4662d52d7df772",
+      "approved_clients": [
+        "http://localhost:8080",
+        "https://fedcm-demo-rp.localhost:8443",
+        "https://fedcm-demo-rp.dev",
+        "https://fedcm-demo-rp-staging-743540596966.us-central1.run.app"
+      ],
+      "status": "signed_in",
+      "login_hints": [
+        "demo@example.com",
+        "alex"
+      ]
+    },
+    {
+      "username": "agektmr",
+      "id": "idp2-agektmr",
+      "email": "agektmr@example.com",
+      "given_name": "Eiji",
+      "family_name": "Kitamura",
+      "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d",
+      "approved_clients": [],
+      "status": "signed_in",
+      "login_hints": [
+        "agektmr",
+        "agektmr@example.com"
+      ]
+    },
+    {
+      "username": "john.doe",
+      "id": "idp2-john-doe",
+      "email": "john.doe@example.com",
+      "given_name": "John",
+      "family_name": "Doe",
+      "picture": "https://www.gravatar.com/avatar/185365c554618aad5b4662d52d7df772",
+      "approved_clients": [],
+      "status": "signed_in",
+      "login_hints": [
+        "john.doe",
+        "john.doe@example.com"
+      ]
+    },
+    {
+      "username": "demo@allowed-domain.example",
+      "id": "idp2-domain-demo",
+      "email": "demo@allowed-domain.example",
+      "given_name": "Domain",
+      "family_name": "Demo",
+      "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d",
+      "approved_clients": [],
+      "status": "signed_in",
+      "domain_hints": [
+        "allowed-domain.example"
+      ]
     }
   ]
 }

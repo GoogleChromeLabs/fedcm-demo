@@ -1,5 +1,5 @@
-<!--
- Copyright 2019 Google LLC
+{{!--
+ Copyright 2026 Google LLC
 
  Licensed under the Apache License, Version 2.0 (the "License");
  you may not use this file except in compliance with the License.
@@ -13,62 +13,48 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 
-  NOTE: This is not an officially supported Google product
--->
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <title>Secure Payment Confirmation Shop</title>
-  <meta name="description" content="Secure Payment Confirmation Shop" />
-  <link
-          id="favicon"
-          rel="icon"
-          href="/rp-logo.png"
-          type="image/png"
-  />
-  <meta charset="utf-8" />
-  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-
-  <link rel="stylesheet" href="/bundle.css" />
-  <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/icon?family=Material+Icons"
-  />
-  <link
-          rel="stylesheet"
-          href="https://unpkg.com/material-components-web@7.0.0/dist/material-components-web.min.css"
-  />
-  <script src="components-bundle.js"></script>
-</head>
-<body class="mdc-typography">
- <header class="top-app-bar">
-   <div style="display: flex; align-items: center;">
-     <span class="title">FedCM RP Demo</span>
-   </div>
-   <md-icon-button id="code" href="{{code_source}}"><md-icon>code</md-icon></md-icon-button>
- </header>
-<main class="content">
-  <h2 class="center">Welcome {{name}} to FedCM RP Demo!</h2>
-  <div id="profile">
-    <img src="{{picture}}" class="picture" /><br />
-    {{username}}
+ NOTE: This is not an officially supported Google product
+--}}
+<h2 class="center">Welcome {{#if name}}{{name}}{{else}}{{username}}{{/if}} to FedCM RP Demo!</h2>
+<div
+  id="profile"
+  class="center"
+  data-iss="{{iss}}"
+  data-sub="{{sub}}"
+  data-client-id="{{client_id}}"
+>
+  <p class="signed-in-status">You are signed in!</p>
+  {{#if picture}}
+  <img src="{{picture}}" alt="{{#if name}}{{name}} avatar{{else}}User avatar{{/if}}" class="picture" />
+  {{/if}}
+  <p class="profile-name">{{#if name}}{{name}} ({{username}}){{else}}{{username}}{{/if}}</p>
+  <p class="instructions">Issuer: {{iss}}</p>
+  <div class="button-row">
+    <button id="sign-out" type="button" class="btn btn-filled">Sign-out</button>
+    <button id="disconnect" type="button" class="btn btn-text">Disconnect</button>
   </div>
-  <md-filled-button id="sign-out">Sign-out</md-filled-button>
-  <md-text-button id="disconnect">Disconnect</md-text-button>
-</main>
-<script type="module">
-      import { $, toast, loading, _fetch } from "./client.js";
-      import { disconnect } from "{{idp_origin}}/fedcm.js";
+</div>
 
-      $("#sign-out").addEventListener("click", (e) => {
-        navigator.credentials.preventSilentAccess();
-        location.href = "/signout";
+<script type="module">
+  import { $, toast, signOutAndRedirect } from "/client.js";
+
+  const { iss, sub, clientId } = $("#profile").dataset;
+
+  $("#sign-out").addEventListener("click", async () => {
+    await signOutAndRedirect("You are signed out.", "/");
+  });
+
+  $("#disconnect").addEventListener("click", async () => {
+    try {
+      await IdentityCredential.disconnect({
+        configURL: `${iss}/fedcm.json`,
+        clientId,
+        accountHint: sub,
       });
-      $("#disconnect").addEventListener("click", async (e) => {
-        await disconnect();
-      });
-    </script>
-<div id="snackbar"></div>
-</body>
-</html>
+      await signOutAndRedirect("You are disconnected and signed out.", "/");
+    } catch (err) {
+      console.error(err);
+      toast(err.message || "Account disconnection failed.");
+    }
+  });
+</script>

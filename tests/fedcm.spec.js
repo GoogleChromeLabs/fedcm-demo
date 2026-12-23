@@ -20,284 +20,496 @@
 
 import { test, expect } from '@playwright/test';
 
-test('FedCM passive dialog', async ({ page, browserName}, testInfo) => {
-  const expectedTitle = "Sign in to fedcm-demo-rp.localhost with fedcm-demo-idp.localhost";
-  let fedCmDialogPromise;
-  let cdpSession;
+const RP_URL = process.env.RP_URL || 'https://fedcm-demo-rp.localhost:8443';
+const IDP1_URL = process.env.IDP1_URL || 'https://fedcm-demo-idp.localhost:8443';
+const IDP2_URL = process.env.IDP2_URL || 'https://fedcm-demo-idp-2.localhost:8443';
 
-  // Setup
-  await test.step('1) Setup', async () => {
-    test.skip(browserName !== 'chromium', 'FedCM is not yet supoprted in non-Chromium browsers');
-    
-    const isHeaded = testInfo.project.use.headless === false;
-    cdpSession = await page.context().newCDPSession(page);
-    await cdpSession.send('FedCm.enable');
+const EXPECTED_IDP1_TITLE =
+  `Sign in to ${new URL(RP_URL).hostname} with ${new URL(IDP1_URL).hostname}`;
 
-    // This will wait for the 'FedCm.dialogShown' event.
-    // The validation logic is placed inside the listener itself.
-    fedCmDialogPromise = new Promise((resolve, reject) => {
-      cdpSession.on('FedCm.dialogShown', async (payload) => { 
-        try {
-          // --- Start of assertions ---
-          expect(payload.dialogType).toBe("AccountChooser");
-          expect(payload.accounts[0].email).toBe("demo@example.com");
-          // Conditionally check the title
-          if (isHeaded) {
-            console.log("Running HEADED, checking title...");
-            expect(payload.title).toBe(expectedTitle);
-          } else {
-            // It's potentially a FedCM CDP implementation bug, but the title is currently empty in headless mode
-            console.log("Running HEADLESS, skipping title check (known issue).");
-          }
-          // --- End of assertions ---
+async function signInIdp(
+  page,
+  { idpUrl = IDP1_URL, username = 'demo@example.com', status = 'signed_in' } = {},
+) {
+  await page.goto(`${idpUrl}/login`);
+  await expect(page.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
 
-          resolve(true); 
-        } catch (error) {
-          console.log("Error in the FedCM dialog promise:", error)
-          reject(error); 
-        }
-      });
-    });
-  });
+  await page.locator('input[name="username"]').fill(username);
+  await page.getByRole('button', { name: 'Continue' }).click();
 
-  // Sign in with IdP
-  await test.step('2) Sign in with IdP', async () => {
-    // Visit the IdP page
-    await page.goto('https://fedcm-demo-idp.localhost:8443');
-    
-    // Expect to see "Sign-in" text
-    await expect(page.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
-    
-    // Click the "Continue" button
-    await page.getByRole('button', { name: 'Continue' }).click();
-    
-    // Expect to see "Enter password" text
-    await expect(page.getByText('Enter a password')).toBeVisible();
-    
-    // Click "Sign-in button"
-    await page.getByRole('button', { name: 'Sign-In', exact: true }).click();
-    
-    // Expect to see "Welcome, demo@example.com!" text
-    await expect(page.getByText('Welcome, demo@example.com!')).toBeVisible();
+  await expect(page.getByText('Enter a password')).toBeVisible();
+  await page.locator('select[name="status"]').selectOption(status);
+  await page.getByRole('button', { name: 'Sign-In', exact: true }).click();
 
-    const cookies = await page.context().cookies();
-    console.log('Cookies after login:', JSON.stringify(cookies, null, 2));
-  });
+  await expect(page.getByText(`Welcome, ${username}!`)).toBeVisible();
+  if (status !== 'signed_in') {
+    await expect(page.locator('select[name="status"]')).toHaveValue(status);
+  }
+}
 
-  // Land on RP
-  await test.step('3) Land on RP and check that FedCM dialog was shown', async () => {
-    // Go to "https://fedcm-demo-rp.localhost:8443/" page
-    await page.goto('https://fedcm-demo-rp.localhost:8443/');
-    
-    // Expect to see "Welcome to the FedCM RP Demo: Passive Mode" text
-    await expect(page.getByText('Welcome to the FedCM RP Demo: Passive Mode')).toBeVisible();
-  });
-
-  // Validate the FedCM dialog
-  await test.step('4) Validate the FedCM dialog', async () => {
-    const timeoutPromise = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('Timeout: FedCm.dialogShown event did not fire in 5s')), 5000)
+async function resetIdpAccountStatus(
+  page,
+  { idpUrl = IDP1_URL, username = 'demo@example.com', status = 'signed_in' } = {},
+) {
+  try {
+    // Run inside the browser so RFC 6761 *.localhost resolution works on all hosts.
+    await page.goto(`${idpUrl}/`, { waitUntil: 'domcontentloaded' });
+    await page.evaluate(
+      async ({ targetUser, targetStatus }) => {
+        await fetch('/auth/username', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          body: JSON.stringify({ username: targetUser }),
+        });
+        await fetch('/auth/password', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          body: JSON.stringify({
+            password: 'demo-password',
+            status: targetStatus,
+          }),
+        });
+      },
+      { targetUser: username, targetStatus: status },
     );
+  } catch {
+    // Best-effort cleanup so a mid-test failure never leaves demo state dirty.
+  }
+}
 
-    await expect(Promise.race([
-      fedCmDialogPromise, 
-      timeoutPromise
-    ])).resolves.toBe(true);
-  });
+async function createFedCmSession(page) {
+  let disposed = false;
+  const sessions = new Map();
+  const dialogSessions = new Map();
+  const seenDialogIds = new Set();
+  const attachedFrames = new Set();
+  const attachingFrames = new Set();
+  const retryFrames = new Set();
+  const bufferedDialogs = [];
+  const waiters = [];
 
-  // --- Cleanup ---
-  // This runs after all steps are complete
-  await cdpSession.detach();
-  await page.close({ runBeforeUnload: true });
-});
+  const onDialogShown = (payload, sourceSession) => {
+    if (seenDialogIds.has(payload.dialogId)) {
+      return;
+    }
+    seenDialogIds.add(payload.dialogId);
+    dialogSessions.set(payload.dialogId, sourceSession);
 
-test('FedCM mismatch', async ({ page: page, browserName }, testInfo) => {
-  let cdpSession;
-  let fedCmMismatchDialogPromise;
-  let mismatchDialogId;
-  let idpPagePromise;
-  let fedCmDialogPromise;
-  let accountChooserDialogId;
-  const expectedTitle = "Sign in to fedcm-demo-rp.localhost with fedcm-demo-idp.localhost";
-
-  // Setup
-  await test.step('1) Setup', async () => {
-    test.skip(browserName !== 'chromium', 'FedCM is not yet supoprted in non-Chromium browsers');
-    
-    const isHeaded = testInfo.project.use.headless === false;
-    cdpSession = await page.context().newCDPSession(page);
-    await cdpSession.send('FedCm.enable');
-    await cdpSession.send('Target.setAutoAttach', {
-      autoAttach: true,
-      waitForDebuggerOnStart: false,
-      flatten: true 
-    });
-
-    // Listener for the dialog
-    fedCmMismatchDialogPromise = new Promise((resolve, reject) => {
-      cdpSession.on('FedCm.dialogShown', (payload) => {
-
-        if (payload.dialogType !== "ConfirmIdpLogin") {
-          console.log('MismatchListener: Ignoring dialog type', payload.dialogType);
-          return; 
-        }
-
-        try {
-          // --- Start of assertions ---
-          expect(payload.accounts.length).toBe(0);
-
-          if (isHeaded) {
-            console.log("Running HEADED, checking title...");
-            expect(payload.title).toBe(expectedTitle);
-          } else {
-            // It's potentially a FedCM CDP implementation bug, but the title is currently empty in headless mode (as of 143)
-            console.log("Running HEADLESS, skipping title check (known issue).");
-          }
-          // --- End of assertions ---
-
-          mismatchDialogId = payload.dialogId;
-          resolve(payload.dialogId); 
-        } catch (error) {
-          reject(error);
-        }
-      });
-    });
-
-    fedCmDialogPromise = new Promise((resolve, reject) => {
-      cdpSession.on('FedCm.dialogShown', async (payload) => { 
-
-         if (payload.dialogType !== "AccountChooser") {
-          console.log('MismatchListener: Ignoring dialog type', payload.dialogType);
-          return; 
-        }
-
-        try {
-          // --- Start of assertions ---
-          expect(payload.accounts[0].email).toBe("demo@example.com");
-          // Conditionally check the title
-          if (isHeaded) {
-            console.log("Running HEADED, checking title...");
-            expect(payload.title).toBe(expectedTitle);
-          } else {
-            // It's potentially a FedCM CDP implementation bug, but the title is currently empty in headless mode (as of 143)
-            console.log("Running HEADLESS, skipping title check (known issue).");
-          }
-          // --- End of assertions ---
-
-          accountChooserDialogId = payload.dialogId;
-          resolve(true);
-        } catch (error) {
-          reject(error); 
-        }
-      });
-    });
-  });
-
-
-  await test.step('2) Sign in with IdP (Session Expired)', async () => {
-    // Visit IdP
-    await page.goto('https://fedcm-demo-idp.localhost:8443');
-    await expect(page.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
-    
-    // Click Continue
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByText('Enter a password')).toBeVisible();
-
-    // Select "session expired" status
-    await page.locator('md-outlined-select[label="Account status"]').click();
-    await page.waitForTimeout(1000); // Wait for menu to open
-    await page.locator('md-select-option').filter({ hasText: 'Session Expired' }).click();
-    
-    // Click "Sign-in button"
-    await page.getByRole('button', { name: 'Sign-In', exact: true }).click();
-    
-    // Expect to see "Welcome, demo@example.com!" text
-    await expect(page.getByText('Welcome, demo@example.com!')).toBeVisible();
-
-    // Validate session expired status
-    const dropdown = page.locator('md-outlined-select[label="Account status"]');
-    // valye for "Session Expired" is "session_expired" (from server.js)
-    await expect(dropdown).toHaveJSProperty('value', 'session_expired');
-  });
-
-  // Land on RP
-  await test.step('3) Land on RP', async () => {
-    // Go to RP page. This navigation triggers the FedCM dialog.
-    await page.goto('https://fedcm-demo-rp.localhost:8443/');
-    
-    // Expect to see RP welcome text
-    await expect(page.getByText('Welcome to the FedCM RP Demo: Passive Mode')).toBeVisible();
-  });
-
-  // 4) Validate, Continue on FedCM dialog, and check popup
-  await test.step('4) Validate dialog, click Continue button', async () => {
-    // Wait for the FedCM dialog to appear
-    const dialogTimeout = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('Timeout: FedCm.dialogShown event did not fire in 10s')), 10000)
+    const idx = waiters.findIndex(
+      (waiter) => !waiter.dialogType || waiter.dialogType === payload.dialogType,
     );
+    if (idx !== -1) {
+      const waiter = waiters.splice(idx, 1)[0];
+      clearTimeout(waiter.timer);
+      waiter.resolve(payload);
+    } else {
+      bufferedDialogs.push(payload);
+    }
+  };
 
-    // Validate that FedCM mismatch dialog was shown
-    await expect(Promise.race([
-      fedCmMismatchDialogPromise, 
-      dialogTimeout
-    ])).resolves.toBeTruthy();
+  const registerSession = async (session) => {
+    const listener = (payload) => onDialogShown(payload, session);
+    sessions.set(session, listener);
+    session.on('FedCm.dialogShown', listener);
+    await session.send('FedCm.enable', { disableRejectionDelay: true });
+  };
 
+  const mainSession = await page.context().newCDPSession(page);
+  await registerSession(mainSession);
 
-    // We expect the IdP popup to open after the "Continue" button click
-    idpPagePromise = page.context().waitForEvent('page');
+  // Attach FedCM CDP sessions to cross-origin iframes (OOPIFs), which have
+  // their own DevToolsAgentHost in Chromium.
+  const attachOopifFrame = async (frame) => {
+    if (disposed || frame === page.mainFrame() || attachedFrames.has(frame)) {
+      return;
+    }
+    if (attachingFrames.has(frame)) {
+      retryFrames.add(frame);
+      return;
+    }
+    attachingFrames.add(frame);
+    try {
+      const childSession = await page.context().newCDPSession(frame);
+      if (disposed) {
+        await childSession.detach().catch(() => {});
+        return;
+      }
+      await registerSession(childSession);
+      attachedFrames.add(frame);
+    } catch {
+      // Same-origin or pre-commit frames share the parent CDP session.
+    } finally {
+      attachingFrames.delete(frame);
+      if (!disposed && retryFrames.has(frame) && !attachedFrames.has(frame)) {
+        retryFrames.delete(frame);
+        void attachOopifFrame(frame);
+      }
+    }
+  };
 
-    // Click "Continue" on the 'ConfirmIdpLogin' mismatch dialog.
-    if (mismatchDialogId) {
-      await cdpSession.send('FedCm.clickDialogButton', {
-        dialogId: mismatchDialogId,
-        dialogButton: 'ConfirmIdpLoginContinue' 
-      })
-    } 
-  });
+  const onFrameEvent = (frame) => {
+    void attachOopifFrame(frame);
+  };
+  page.on('frameattached', onFrameEvent);
+  page.on('framenavigated', onFrameEvent);
+  for (const frame of page.frames()) {
+    await attachOopifFrame(frame);
+  }
 
-  const idpPage = await idpPagePromise;
-
-  await test.step('4) Re-login in on IdP', async () => {
-    await expect(idpPage.getByText('FedCM IDP Demo')).toBeVisible();
-    await expect(idpPage.getByRole('link', { name: 'Sign out' })).toBeVisible();
-    await idpPage.getByRole('link', { name: 'Sign out' }).click();
-
-    await expect(idpPage.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
-    
-    // Click Continue
-    await idpPage.getByRole('button', { name: 'Continue' }).click();
-    await expect(idpPage.getByText('Enter a password')).toBeVisible();
-
-    // Click "Sign-in" button
-    await idpPage.getByRole('button', { name: 'Sign-In', exact: true }).click();
-
-  });
-
-  await test.step('5) Test the FedCM sing in on the RP', async () => {
-     await expect(page.getByText('Welcome to the FedCM RP Demo: Passive Mode')).toBeVisible();
-
-    const timeoutPromise = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('Timeout: FedCm.dialogShown event did not fire in 5s')), 5000)
+  const waitForDialog = ({ dialogType, timeout = 10_000 } = {}) => {
+    const existingIdx = bufferedDialogs.findIndex(
+      (dialog) => !dialogType || dialog.dialogType === dialogType,
     );
+    if (existingIdx !== -1) {
+      return Promise.resolve(bufferedDialogs.splice(existingIdx, 1)[0]);
+    }
+    return new Promise((resolve, reject) => {
+      const waiter = { dialogType, resolve, reject, timer: null };
+      waiter.timer = setTimeout(() => {
+        const i = waiters.indexOf(waiter);
+        if (i !== -1) {
+          waiters.splice(i, 1);
+        }
+        reject(
+          new Error(
+            `Timeout: FedCm.dialogShown (${dialogType || 'any'}) did not fire in ${timeout}ms`,
+          ),
+        );
+      }, timeout);
+      waiters.push(waiter);
+    });
+  };
 
-    // We expect the FedCM account chooser dialog to appear
-    await expect(Promise.race([
-      fedCmDialogPromise, 
-      timeoutPromise
-    ])).resolves.toBe(true);
+  const getSessionForDialog = (dialogId) =>
+    dialogSessions.get(dialogId) || mainSession;
 
-    // TODO: Ideally, we'd like to be able to interact with the continue button via CDP for testing purposes
-    // As of Chrome 142, this type of button doesn't seem to be supported     
-    // if (accountChooserDialogId) {
-    //   await cdpSession.send('FedCm.clickDialogButton', {
-    //     dialogId: accountChooserDialogId, 
-    //     dialogButton: 'ConfirmIdpLoginContinue' 
-    //   })
-    // }
+  const selectAccount = (dialogId, accountIndex = 0) =>
+    getSessionForDialog(dialogId).send('FedCm.selectAccount', {
+      dialogId,
+      accountIndex,
+    });
 
+  const clickDialogButton = (dialogId, dialogButton) =>
+    getSessionForDialog(dialogId).send('FedCm.clickDialogButton', {
+      dialogId,
+      dialogButton,
+    });
+
+  const dispose = async () => {
+    disposed = true;
+    page.off('frameattached', onFrameEvent);
+    page.off('framenavigated', onFrameEvent);
+    for (const [session, listener] of sessions.entries()) {
+      session.off('FedCm.dialogShown', listener);
+      await session.send('FedCm.resetCooldown').catch(() => {});
+      await session.detach().catch(() => {});
+    }
+    sessions.clear();
+    dialogSessions.clear();
+  };
+
+  return { waitForDialog, selectAccount, clickDialogButton, dispose };
+}
+
+test.describe('FedCM E2E Suite', () => {
+  test.beforeEach(({ browserName }) => {
+    test.skip(
+      browserName !== 'chromium',
+      'FedCM CDP automation requires Chromium',
+    );
   });
 
-  // --- Cleanup ---
-  await cdpSession.detach();
-  await page.close({ runBeforeUnload: true });
+  test('1. Passive FedCM sign-in (/), RP /home, and sign-out', async ({ page }, testInfo) => {
+    await signInIdp(page, { idpUrl: IDP1_URL, username: 'demo@example.com' });
+
+    const fedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/`);
+      await expect(
+        page.getByRole('heading', { name: /Passive Mode/i }),
+      ).toBeVisible();
+
+      const dialog = await fedcm.waitForDialog({ dialogType: 'AccountChooser' });
+      expect(dialog.accounts.length).toBeGreaterThanOrEqual(1);
+      expect(dialog.accounts[0].name).toBe('Elisa Beckett');
+      if (testInfo.project.use.headless === false) {
+        expect(dialog.title).toBe(EXPECTED_IDP1_TITLE);
+      }
+
+      await fedcm.selectAccount(dialog.dialogId, 0);
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+
+      const homeRes = await page.goto(`${RP_URL}/home`);
+      expect(homeRes?.status()).toBe(200);
+      await expect(
+        page.getByRole('heading', { name: /Elisa Beckett/ }),
+      ).toBeVisible();
+
+      await page.getByRole('button', { name: 'Sign-out' }).click();
+      await page.waitForURL(`${RP_URL}/`);
+
+      const signedOutStatus = await page.evaluate(async () => {
+        const res = await fetch('/home', { redirect: 'manual' });
+        return res.status;
+      });
+      expect([302, 303, 307, 401]).toContain(signedOutStatus);
+    } finally {
+      await fedcm.dispose();
+    }
+  });
+
+  test('2. FedCM mismatch flow (session_expired -> ConfirmIdpLogin -> re-login -> AccountChooser)', async ({ page }, testInfo) => {
+    await signInIdp(page, {
+      idpUrl: IDP1_URL,
+      username: 'demo@example.com',
+      status: 'session_expired',
+    });
+
+    const fedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/`);
+      await expect(
+        page.getByRole('heading', { name: /Passive Mode/i }),
+      ).toBeVisible();
+
+      const mismatchDialog = await fedcm.waitForDialog({
+        dialogType: 'ConfirmIdpLogin',
+      });
+      expect(mismatchDialog.accounts.length).toBe(0);
+      if (testInfo.project.use.headless === false) {
+        expect(mismatchDialog.title).toBe(EXPECTED_IDP1_TITLE);
+      }
+
+      const idpPagePromise = page.context().waitForEvent('page');
+      await fedcm.clickDialogButton(
+        mismatchDialog.dialogId,
+        'ConfirmIdpLoginContinue',
+      );
+      const idpPage = await idpPagePromise;
+      await idpPage.waitForLoadState('domcontentloaded');
+
+      await expect(idpPage).toHaveURL(/\/login(?:\?|$)/);
+      await expect(idpPage.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
+      await idpPage.locator('input[name="username"]').fill('demo@example.com');
+      await idpPage.getByRole('button', { name: 'Continue' }).click();
+      await expect(idpPage.getByText('Enter a password')).toBeVisible();
+      await expect(idpPage.locator('input[type="text"][name="username"][readonly]')).toHaveValue('demo@example.com');
+      await idpPage.locator('select[name="status"]').selectOption('signed_in');
+      await idpPage.getByRole('button', { name: 'Sign-In', exact: true }).click();
+
+      const accountDialog = await fedcm.waitForDialog({
+        dialogType: 'AccountChooser',
+      });
+      expect(accountDialog.accounts.length).toBeGreaterThanOrEqual(1);
+      expect(accountDialog.accounts[0].name).toBe('Elisa Beckett');
+
+      await fedcm.selectAccount(accountDialog.dialogId, 0);
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+    } finally {
+      await fedcm.dispose();
+      await resetIdpAccountStatus(page, {
+        idpUrl: IDP1_URL,
+        username: 'demo@example.com',
+        status: 'signed_in',
+      });
+    }
+  });
+
+  test('3. Active Mode (/active-mode) sign-in and sign-out redirect', async ({ page }) => {
+    await signInIdp(page, { idpUrl: IDP1_URL, username: 'demo@example.com' });
+
+    const fedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/active-mode`);
+      await page.locator('#sign-in').click();
+
+      const dialog = await fedcm.waitForDialog({ dialogType: 'AccountChooser' });
+      expect(dialog.accounts.length).toBeGreaterThanOrEqual(1);
+
+      await fedcm.selectAccount(dialog.dialogId, 0);
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+
+      const signOutResponse = page.waitForResponse(
+        (res) => new URL(res.url()).pathname === '/signout',
+        { timeout: 10_000 },
+      );
+      await page.getByRole('button', { name: 'Sign-out' }).click();
+      await signOutResponse;
+
+      await expect(page).toHaveURL(`${RP_URL}/active-mode`);
+      await expect(page.locator('#sign-in')).toBeVisible();
+    } finally {
+      await fedcm.dispose();
+    }
+  });
+
+  test('4. Multi-IdP Passive (/multi-idp) displays distinct IdP 1 & IdP 2 accounts', async ({ page }) => {
+    await signInIdp(page, { idpUrl: IDP1_URL, username: 'demo@example.com' });
+    await signInIdp(page, { idpUrl: IDP2_URL, username: 'demo@example.com' });
+
+    const fedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/multi-idp`);
+
+      const dialog = await fedcm.waitForDialog({ dialogType: 'AccountChooser' });
+      expect(dialog.accounts.length).toBe(2);
+
+      const accountNames = dialog.accounts.map((account) => account.name).sort();
+      expect(accountNames).toEqual(['Alex Rivera', 'Elisa Beckett']);
+
+      await fedcm.selectAccount(dialog.dialogId, 0);
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+    } finally {
+      await fedcm.dispose();
+    }
+  });
+
+  test('5. Domain Hint Active (/domain-hint) filters account with no unexpected popup and supports switching via /login popup', async ({ page }) => {
+    await signInIdp(page, {
+      idpUrl: IDP1_URL,
+      username: 'demo@allowed-domain.example',
+    });
+
+    const fedcm = await createFedCmSession(page);
+    let unexpectedPopup = false;
+    const onPopup = () => {
+      unexpectedPopup = true;
+    };
+    page.context().on('page', onPopup);
+
+    try {
+      await page.goto(`${RP_URL}/domain-hint`);
+      await page.locator('#sign-in').click();
+
+      const dialog = await fedcm.waitForDialog({ dialogType: 'AccountChooser' });
+      expect(dialog.accounts.length).toBe(1);
+      expect(dialog.accounts[0].email).toBe('demo@allowed-domain.example');
+
+      await fedcm.selectAccount(dialog.dialogId, 0);
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+      expect(unexpectedPopup).toBe(false);
+    } finally {
+      page.context().off('page', onPopup);
+      await fedcm.dispose();
+    }
+
+    // Now start signed in with a non-matching domain account and verify Chrome
+    // opens the dedicated /login popup so the user can switch accounts directly.
+    await signInIdp(page, {
+      idpUrl: IDP1_URL,
+      username: 'demo@example.com',
+    });
+
+    const switchFedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/domain-hint`);
+      const popupPromise = page.context().waitForEvent('page');
+      await page.locator('#sign-in').click();
+
+      const idpPopup = await popupPromise;
+      await idpPopup.waitForLoadState('domcontentloaded');
+      await expect(idpPopup).toHaveURL(/\/login(?:\?|$)/);
+      await expect(idpPopup.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
+
+      await idpPopup.locator('input[name="username"]').fill('demo@allowed-domain.example');
+      await idpPopup.getByRole('button', { name: 'Continue' }).click();
+      await expect(idpPopup.getByText('Enter a password')).toBeVisible();
+      await idpPopup.getByRole('button', { name: 'Sign-In', exact: true }).click();
+
+      const switchedDialog = await switchFedcm.waitForDialog({
+        dialogType: 'AccountChooser',
+      });
+      expect(switchedDialog.accounts.length).toBe(1);
+      expect(switchedDialog.accounts[0].email).toBe('demo@allowed-domain.example');
+
+      await switchFedcm.selectAccount(switchedDialog.dialogId, 0);
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+    } finally {
+      await switchFedcm.dispose();
+    }
+  });
+
+  test('6. JSON Assertion Response (/json-response) renders JSON token payload', async ({ page }) => {
+    await signInIdp(page, { idpUrl: IDP1_URL, username: 'demo@example.com' });
+
+    const fedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/json-response`);
+
+      const dialog = await fedcm.waitForDialog({ dialogType: 'AccountChooser' });
+      await fedcm.selectAccount(dialog.dialogId, 0);
+
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+      await expect(page.locator('#profile')).toContainText(
+        '"this_is_a_json": true',
+      );
+    } finally {
+      await fedcm.dispose();
+    }
+  });
+
+  test('7. Continuation API (/authorization) opens consent popup and completes sign-in', async ({ page }) => {
+    await signInIdp(page, { idpUrl: IDP1_URL, username: 'demo@example.com' });
+
+    const fedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/authorization`);
+      await page.locator('#sign-in').click();
+
+      const dialog = await fedcm.waitForDialog({ dialogType: 'AccountChooser' });
+
+      const authPopupPromise = page.context().waitForEvent('page');
+      await fedcm.selectAccount(dialog.dialogId, 0);
+      const authPopup = await authPopupPromise;
+
+      await expect(authPopup).toHaveURL(/\/authorization/);
+      await authPopup.getByRole('button', { name: 'Accept' }).click();
+
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+    } finally {
+      await fedcm.dispose();
+    }
+  });
+
+  test('8. Cross-origin iframe (/iframe) triggers FedCM from IdP 2 iframe', async ({ page }) => {
+    await signInIdp(page, { idpUrl: IDP1_URL, username: 'demo@example.com' });
+
+    const fedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/iframe`);
+
+      const dialog = await fedcm.waitForDialog({ dialogType: 'AccountChooser' });
+      expect(dialog.accounts.length).toBeGreaterThanOrEqual(1);
+
+      await fedcm.selectAccount(dialog.dialogId, 0);
+
+      const iframe = page.frameLocator('iframe');
+      await expect(iframe.getByText(/You are signed in/i)).toBeVisible();
+    } finally {
+      await fedcm.dispose();
+    }
+  });
+
+  test('9. Multiple Accounts (multiple-accounts) displays 3 accounts without crashing', async ({ page }) => {
+    await signInIdp(page, { idpUrl: IDP1_URL, username: 'multiple-accounts' });
+
+    const fedcm = await createFedCmSession(page);
+    try {
+      await page.goto(`${RP_URL}/`);
+
+      const dialog = await fedcm.waitForDialog({ dialogType: 'AccountChooser' });
+      expect(dialog.accounts.length).toBe(3);
+
+      await fedcm.selectAccount(dialog.dialogId, 0);
+      await expect(page.getByText('You are signed in!')).toBeVisible();
+    } finally {
+      await fedcm.dispose();
+    }
+  });
 });

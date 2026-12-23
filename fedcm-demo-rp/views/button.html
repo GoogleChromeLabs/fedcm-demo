@@ -1,5 +1,5 @@
-<!--
- Copyright 2019 Google LLC
+{{!--
+ Copyright 2026 Google LLC
 
  Licensed under the Apache License, Version 2.0 (the "License");
  you may not use this file except in compliance with the License.
@@ -13,102 +13,120 @@
  See the License for the specific language governing permissions and
  limitations under the License.
 
-  NOTE: This is not an officially supported Google product
--->
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <title>FedCM RP Demo</title>
-  <meta name="description" content="FedCM RP Demo">
-  <link id="favicon" rel="icon" href="/rp-logo.png" type="image/png">
-  <meta charset="utf-8">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-
-  <link rel="stylesheet" href="/bundle.css">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-  <link rel="stylesheet" href="https://unpkg.com/material-components-web@7.0.0/dist/material-components-web.min.css">
-  <script src="components-bundle.js" type="module"></script>
-  <meta name="nonce" content="{{nonce}}">
-  <meta name="client_id" content="{{client_id}}">
-</head>
-<body class="mdc-typography">
-<mwc-top-app-bar-fixed>
-  <mwc-icon-button id="menu" icon="menu" slot="navigationIcon"></mwc-icon-button>
-  <span slot="title">FedCM RP Demo</span>
-    <mwc-icon-button
-          id="code"
-          icon="code"
-          slot="actionItems"
-          href="{{code_source}}"
-  ></mwc-icon-button>
-</mwc-top-app-bar-fixed>
-<mwc-linear-progress id="progress"></mwc-linear-progress>
-<main class="content">
-  <h2 class="center">
-    Welcome to FedCM RP Demo!
-  </h2>
-  <p id="unsupported" class="warning hidden">
-    Your browser does not support FedCM.
+ NOTE: This is not an officially supported Google product
+--}}
+<h2 class="center">FedCM RP Demo: Personalized Sign-In Button</h2>
+<p id="unsupported" class="warning hidden">
+  Your browser does not support FedCM.
+</p>
+<div id="profile" class="center"></div>
+<div id="login" class="center">
+  <p class="instructions">
+    If you have previously signed in to this RP with <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> and are currently signed in on the IdP, the iframe below renders a personalized button using <code>IdentityProvider.getUserInfo()</code>.
   </p>
-  <div id="profile" class="center"></div>
-  <div id="login" class="center">
-    <p class="instructions">
-      If you have signed up to this RP before and signed in on the IdP now, you will see a personalized sign-in button below. Note that the IdP session expires in 3 minutes.
-    </p>
-  </div>
-</main>
+  <iframe
+    class="button-iframe"
+    src="{{idp_origin}}/iframe"
+    allow="identity-credentials-get"
+    title="Personalized IdP sign-in button"
+  ></iframe>
+</div>
+
+<div class="accordion">
+  <details class="accordion-item" open>
+    <summary class="accordion-header">What's this demo?</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Shows how an IdP iframe embedded on the RP can call <code>IdentityProvider.getUserInfo()</code> to render a personalized "Sign in as ..." button for returning users without third-party cookies. Clicking the button posts a message to the parent RP, which invokes active-mode FedCM.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">Prerequisites</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> and complete at least one sign-in on this RP (for example via <a href="/">Passive Mode</a>) so the account is recognized as a returning user.
+      </p>
+    </div>
+  </details>
+  <details class="accordion-item">
+    <summary class="accordion-header">How to implement</summary>
+    <div class="accordion-content">
+      <p class="instructions">
+        Embed the IdP's button iframe with <code>allow="identity-credentials-get"</code>, strictly validate <code>event.origin</code> in your <code>message</code> listener, and call active-mode <code>navigator.credentials.get()</code>:
+      </p>
+      <pre><code>window.addEventListener("message", async (event) => {
+  if (event.origin === "{{idp_origin}}" &amp;&amp; event.data === "sign-in") {
+    const credential = await navigator.credentials.get({
+      identity: {
+        mode: "active",
+        providers: [{
+          configURL: "{{idp_origin}}/fedcm.json",
+          clientId: "{{client_id}}",
+          params: { nonce: "{{nonce}}" },
+        }],
+      },
+    });
+  }
+});</code></pre>
+    </div>
+  </details>
+</div>
+
 <script type="module">
-      import { $, toast, loading, _fetch } from './client.js';
-      import { html, render } from 'https://unpkg.com/lit-html@2.2.0/lit-html.js?module';
+  import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
-      const IDP_ORIGIN_FROM_META = document.querySelector(
-        'meta[name="fedcm_demo_idp_origin"]'
-      ).content;
+  const idpOrigin = "{{idp_origin}}";
+  const configURL = `${idpOrigin}/fedcm.json`;
+  const clientId = "{{client_id}}";
+  const nonce = "{{nonce}}";
 
-      import { IdentityProvider } from `${IDP_ORIGIN_FROM_META}/fedcm.js`;
-
-      const CONFIG_URL = `${IDP_ORIGIN_FROM_META}/fedcm.js`
-
-      const idp = new IdentityProvider({
-        configURL: configURL,
-        clientId: document.querySelector('meta[name="fedcm_demo_client_id"]').content,
+  async function signIn() {
+    if (!("IdentityCredential" in window)) {
+      $("#unsupported").classList.remove("hidden");
+      return;
+    }
+    try {
+      loading.start();
+      const credential = await navigator.credentials.get({
+        identity: {
+          mode: "active",
+          providers: [{
+            configURL,
+            clientId,
+            params: { nonce },
+          }],
+        },
       });
+      const user = await postJson("/verify", { token: credential.token });
+      renderSignedIn($("#profile"), user, {
+        onSignOut: () => signOutAndRedirect("You are signed out."),
+        onDisconnect: async () => {
+          try {
+            await IdentityCredential.disconnect({
+              configURL,
+              clientId,
+              accountHint: user.sub,
+            });
+            await signOutAndRedirect("You are disconnected and signed out.");
+          } catch (err) {
+            console.error(err);
+            toast(err.message || "Account disconnection failed.");
+          }
+        },
+      });
+      $("#login").classList.add("hidden");
+    } catch (err) {
+      console.error(err);
+      toast(err.message);
+    } finally {
+      loading.stop();
+    }
+  }
 
-      const signIn = async () => {
-        try {
-          const token = await idp.signIn();
-          const user = await _fetch('/verify', { token });
-          render(html`
-          <p>You are signed in!</p>
-          <img src="${user.picture}" class="picture">
-          <p>${user.name} (${user.username})</p>
-          <mwc-button @click="${signout(user.user_id)}" raised>Sign-out</mwc-button>
-          `, $('#profile'));
-          $('#login').classList.add('hidden');
-        } catch (e) {
-          console.error(e);
-          toast(e.message);
-        }
-      }
-      const signout = (account_id) => async () => {
-        try {
-          loading.start();
-          toast('You are signed out. Redirecting in 3.0 sec.');
-          setTimeout(() => {
-            idp.signOut();
-            location.href = `/signout?back=${encodeURIComponent(location.pathname)}`;
-          }, 3000);
-        } catch (e) {
-          loading.stop();
-          console.error(e);
-          toast(e.message);
-        }
-      };
-
-      // setIframe('login', signIn);
-      idp.setIframe('login', signIn);
-    </script>
-<mwc-snackbar id="snackbar"></mwc-snackbar>
-</body>
-</html>
+  window.addEventListener("message", async (event) => {
+    if (event.origin === idpOrigin && event.data === "sign-in") {
+      await signIn();
+    }
+  });
+</script>

@@ -5,111 +5,104 @@ intended for use in a production environment.*
 
 # Federated Credential Management (FedCM) Demos
 
-This directory contains a collection of demos for the [Federated Credential Management (FedCM) API](https://developer.chrome.com/docs/identity/fedcm/overview). These demos illustrate how a browser can mediate identity federation between a website (Relying Party) and an identity provider.
+This repository contains reference demos for the [Federated Credential Management (FedCM) API](https://developer.chrome.com/docs/identity/fedcm/overview), showing how a browser mediates sign-in between a Relying Party (RP) and one or more Identity Providers (IdPs).
 
-The typical flow involves two main parties: a Relying Party (RP) and an Identity Provider (IdP).
+## Architecture
 
-## Projects
+The demo runs as two zero-build Node.js services — plain semantic HTML, CSS, and native ES modules with no frontend bundler step:
 
-This directory contains the following demo projects:
+- **`fedcm-demo-rp/`**: The **Relying Party (RP)** web app. Requests federated credentials via FedCM and verifies ES256 ID tokens against the IdPs' JWKS endpoints. Runs locally on port `8080`.
+- **`fedcm-demo-idp/`**: The consolidated **Identity Provider (IdP)** service. Runs twice locally (and as two separate deployments) controlled by `IDP_ROLE`:
+  - `IDP_ROLE=idp1` on port `8081` (`https://fedcm-demo-idp.localhost:8443`) — primary IdP (seed account: Elisa Beckett).
+  - `IDP_ROLE=idp2` on port `8082` (`https://fedcm-demo-idp-2.localhost:8443`) — second IdP for multi-IdP and cross-origin iframe demos (seed account: Alex Rivera).
 
-*   **`fedcm-demo-rp/`**: A demo **Relying Party (RP)**. An RP is a website that a user wants to sign in to. Instead of managing its own user accounts and passwords, it relies on a trusted third party (an Identity Provider) to handle user authentication. This demo shows how an RP integrates with the FedCM API to request user credentials.
+A local **Caddy** reverse proxy fronts all three processes over HTTPS on `:8443` so cross-site FedCM cookies (`SameSite=None; Secure`) behave like production.
 
-*   **`fedcm-demo-idp/`**: A demo **Identity Provider (IdP)**. An IdP is a service that manages user identities and provides authentication. When an RP requests to sign in a user, the IdP is responsible for authenticating the user (e.g., via username/password) and issuing an identity token back to the RP, via the browser's FedCM API.
-
-*   **`fedcm-demo-idp-2/`**: A second demo **Identity Provider (IdP)**. This IdP is functionally similar to `fedcm-demo-idp`. Its primary purpose is to be run alongside the first IdP to demonstrate how FedCM supports a multi-IdP account chooser, allowing users to select from different identity providers within a single sign-in flow.
-
-## Running the Demos
-
-This project is configured to run the three main demos (`fedcm-demo-rp`, `fedcm-demo-idp`, and `fedcm-demo-idp-2`) concurrently with a single command. This setup uses **Caddy** as a reverse proxy to accurately simulate a real-world, cross-site environment with HTTPS.
+## Running Locally
 
 ### Prerequisites
 
-1.  **Node.js and npm**: Ensure you have Node.js (v22.12+ / v24 LTS) and npm installed.
-2.  **Available Ports**: The demo servers require ports `8080`, `8081`, and `8082` to be free. You can check for running processes on these ports with the following commands:
-       
-        lsof -i :8080 -i :8081 -i :8082
+1. **Node.js 24 LTS** (and npm). Node 24's built-in `--env-file-if-exists=.env` flag loads local environment variables without extra tooling.
+2. **Free local ports `8080`, `8081`, `8082`, and `8443`**. You can check for conflicts with:
 
-    If any of these commands show output, you will need to stop the process using that port before proceeding.
-
+   ```bash
+   lsof -i :8080 -i :8081 -i :8082 -i :8443
+   ```
 
 ### 1. Configure Environment Variables
 
-Each demo project needs to know the URLs and local ports of the other projects. Create a `.env` file in the repository root with the following contents:
-
-```
-IDP1_URL=https://fedcm-demo-idp.localhost:8443
-IDP2_URL=https://fedcm-demo-idp-2.localhost:8443
-RP_URL=https://fedcm-demo-rp.localhost:8443
-PROVIDER_URLS=["https://fedcm-demo-idp.localhost:8443", "https://fedcm-demo-idp-2.localhost:8443"]
-IDP1_PORT=8081
-IDP2_PORT=8082
-CODE_SOURCE=https://github.com/GoogleChromeLabs/fedcm-demo
-```
-
-### 2. Install, Build, and Run the Environment
-
-From the repository root, run:
+Copy the template `.env.example` to `.env`:
 
 ```bash
-# Install root dependencies and dependencies for all sub-projects
+cp .env.example .env
+```
+
+The defaults in `.env.example` configure the three local `.localhost:8443` origins, their HTTP backend ports (`8080`, `8081`, `8082`), and loopback JWKS URLs (`IDP1_JWKS_URL`, `IDP2_JWKS_URL`) so server-to-server token verification works without self-signed TLS issues.
+
+### 2. Install and Start
+
+No build step is needed. From the repository root:
+
+```bash
+# Install root, RP, and IdP dependencies
 npm install
 
-# Build frontend assets (dist/) for all three demo projects
-npm run build
-
-# Start all demo projects and the Caddy proxy
+# Start RP, IdP 1, IdP 2, and the Caddy HTTPS proxy
 npm start
 ```
 
-> **Note:** On first run, Caddy creates a local root CA to serve HTTPS on `:8443`. To avoid browser certificate warnings, run `sudo ./node_modules/.bin/caddy trust` once in a second terminal while `npm start` is running so Caddy installs its local root CA into your system trust store.
+> **Note:** On first run, Caddy creates a local root CA to serve HTTPS on `:8443`. To avoid browser certificate warnings, run `sudo ./node_modules/.bin/caddy trust` once in a second terminal while `npm start` is running.
 
-#### What `npm start` Does
+`npm start` launches:
 
-The `npm start` command triggers the entire environment setup:
+- `RP` (`fedcm-demo-rp/server.js`) on `http://localhost:8080` → `https://fedcm-demo-rp.localhost:8443`
+- `IDP1` (`IDP_ROLE=idp1`, `fedcm-demo-idp/server.js`) on `http://localhost:8081` → `https://fedcm-demo-idp.localhost:8443`
+- `IDP2` (`IDP_ROLE=idp2`, `fedcm-demo-idp/server.js`) on `http://localhost:8082` → `https://fedcm-demo-idp-2.localhost:8443`
+- `CADDY` (`Caddyfile`), after all three HTTP servers are listening. Logs are written to `caddy.log`.
 
-1.  **Starts Demo Servers**: It starts the servers for the three core projects:
-    *   `fedcm-demo-rp` on port `8080`
-    *   `fedcm-demo-idp` on port `8081`
-    *   `fedcm-demo-idp-2` on port `8082`
+Modern Chromium browsers resolve `*.localhost` to `127.0.0.1` automatically (RFC 6761) without editing `/etc/hosts`.
 
-    Their logs will appear in your terminal with color-coded prefixes like `[RP]`, `[IDP]`, and `[IDP-2]`.
+### Access the Local Demos
 
-2.  **Waits for Servers**: It waits until all three demo servers are up and running before proceeding.
+- [https://fedcm-demo-rp.localhost:8443](https://fedcm-demo-rp.localhost:8443) — Relying Party (RP)
+- [https://fedcm-demo-idp.localhost:8443](https://fedcm-demo-idp.localhost:8443) — Identity Provider 1 (IdP 1)
+- [https://fedcm-demo-idp-2.localhost:8443](https://fedcm-demo-idp-2.localhost:8443) — Identity Provider 2 (IdP 2)
 
-3.  **Starts Caddy Proxy**: Once the servers are ready, it launches the Caddy reverse proxy. The proxy provides the secure HTTPS layer and maps the running demo servers to the `.local` domains you configured in your hosts file:
-    *   `https://fedcm-demo-rp.localhost:8443` → `localhost:8080`
-    *   `https://fedcm-demo-idp.localhost:8443` → `localhost:8081`
-    *   `https://fedcm-demo-idp-2.localhost:8443` → `localhost:8082`
+## Deployed Demos
 
-    The first time it runs, it may ask for your system password to install the certificates. Caddy's logs are saved to a `caddy.log` file in this directory.
+Live hosted instances are available at:
 
-### Access the locally running Demos 
+- [https://fedcm-demo-rp.dev](https://fedcm-demo-rp.dev) — Relying Party (RP)
+- [https://fedcm-demo-idp.dev](https://fedcm-demo-idp.dev) — Identity Provider 1 (IdP 1)
+- [https://fedcm-demo-idp-2.dev](https://fedcm-demo-idp-2.dev) — Identity Provider 2 (IdP 2)
 
-With the environment running, you can now test the FedCM flow:
-   *   [https://fedcm-demo-rp.localhost:8443](https://fedcm-demo-rp.localhost:8443) - Relying Party (RP)
-   *   [https://fedcm-demo-idp.localhost:8443](https://fedcm-demo-idp.localhost:8443) - Identity Provider (IdP)
-   *   [https://fedcm-demo-idp-2.localhost:8443](https://fedcm-demo-idp-2.localhost:8443) - Another Identity Provider (IdP)
+## Linting and Testing
 
-## Try out the deployed demos 
-
-With the environment running, you can now test the FedCM flow:
-   * [https://fedcm-demo-rp.dev](https://fedcm-demo-rp.dev)
-   * [https://fedcm-demo-idp.dev](https://fedcm-demo-idp.dev)
-   * [https://fedcm-demo-idp-2.dev](https://fedcm-demo-idp-2.dev)
-
+| Command | Description |
+| :--- | :--- |
+| `npm run lint` | Run ESLint across `fedcm-demo-rp`, `fedcm-demo-idp`, `lint-scripts`, and `tests`. |
+| `npm run lint:headers` | Verify Apache 2.0 license and disclaimer headers on tracked files. |
+| `npm run lint:files` | Verify required documentation files (`README.md`, `LICENSE`) across root and services. |
+| `npm run test:api` | Run fast `node:test` API and security integration tests against ephemeral local RP, IdP 1, and IdP 2 instances (no Caddy or browser needed). |
+| `npm run test:e2e` | Run the Playwright Chromium FedCM end-to-end test suite against the local HTTPS environment. |
 
 ## FedCM Feature Demos
 
-This project demonstrates various features of the **Federated Credential Management (FedCM) API**. 
+All demo routes are also linked from the RP menu at [`/menu`](https://fedcm-demo-rp.localhost:8443/menu).
 
-| Feature | Demo Page | Documentation |
+| Feature | Demo Route | Documentation |
 | :--- | :--- | :--- |
-| **Passive Mode**  | [`https://fedcm-demo-rp.localhost:8443/`](https://fedcm-demo-rp.localhost:8443/) | [FedCM Auto-reauthentication](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#auto-reauthn) |
-| **Active Mode** | [`https://fedcm-demo-rp.localhost:8443/active-mode`](https://developer.chrome.com/docs/identity/fedcm/overview#fedcm_ui_modes) | [FedCM Sign-in Flow](https://developer.chrome.com/docs/identity/fedcm/overview#fedcm_ui_modes) |
-| **Multiple IdPs** | [`https://fedcm-demo-rp.localhost:8443/multi-idp`](https://fedcm-demo-rp.localhost:8443/multi-idp) | [FedCM Developer Guide](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider) |
-| **Domain Hint**  | [`https://fedcm-demo-rp.localhost:8443/domain-hint`](https://fedcm-demo-rp.localhost:8443/domain-hint) | [Using `domain_hint`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#domain-hint) |
-| **Domain Hint in Passive Mode** | [`https://fedcm-demo-rp.localhost:8443/domain-hint-passive`](https://fedcm-demo-rp.localhost:8443/domain-hint-passive) | [Using `domain_hint`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#domain-hint) |
-| **Custom Fields**  | [`https://fedcm-demo-rp.localhost:8443/alternative-fields`](https://fedcm-demo-rp.localhost:8443/alternative-fields) | [IdP Sign-in Endpoint](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#fields) |
-| **FedCM in iframe**  | [`https://fedcm-demo-rp.localhost:8443/iframe`](https://fedcm-demo-rp.localhost:8443/iframe) | [Call FedCM from cross-origin iframe](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#call_fedcm_from_within_a_cross-origin_iframe) |
-| **JSON response in ID assertion endpoint**  | [`https://fedcm-demo-rp.dev/json-response`](https://fedcm-demo-rp.dev/json-response) | [ID assertion endpoint](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider#id-assertion-endpoint) |
+| **Passive Mode** | [`https://fedcm-demo-rp.localhost:8443/`](https://fedcm-demo-rp.localhost:8443/) | [FedCM Auto-reauthentication](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#auto-reauthn) |
+| **Active Mode** | [`https://fedcm-demo-rp.localhost:8443/active-mode`](https://fedcm-demo-rp.localhost:8443/active-mode) | [FedCM UI Modes](https://developer.chrome.com/docs/identity/fedcm/overview#fedcm_ui_modes) |
+| **Multiple Identity Providers (Passive)** | [`https://fedcm-demo-rp.localhost:8443/multi-idp`](https://fedcm-demo-rp.localhost:8443/multi-idp) | [Multiple IdPs](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider) |
+| **Multiple Identity Providers (Active)** | [`https://fedcm-demo-rp.localhost:8443/multi-idp-active`](https://fedcm-demo-rp.localhost:8443/multi-idp-active) | [Multiple IdPs](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider) |
+| **Domain Hint (Active)** | [`https://fedcm-demo-rp.localhost:8443/domain-hint`](https://fedcm-demo-rp.localhost:8443/domain-hint) | [Using `domain_hint`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#domain-hint) |
+| **Domain Hint (Passive)** | [`https://fedcm-demo-rp.localhost:8443/domain-hint-passive`](https://fedcm-demo-rp.localhost:8443/domain-hint-passive) | [Using `domain_hint`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#domain-hint) |
+| **Alternative Fields** | [`https://fedcm-demo-rp.localhost:8443/alternative-fields`](https://fedcm-demo-rp.localhost:8443/alternative-fields) | [Alternative Fields](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#fields) |
+| **Authorization (Continuation API)** | [`https://fedcm-demo-rp.localhost:8443/authorization`](https://fedcm-demo-rp.localhost:8443/authorization) | [Continuation API](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider#continuation-api) |
+| **FedCM in Cross-Origin iframe** | [`https://fedcm-demo-rp.localhost:8443/iframe`](https://fedcm-demo-rp.localhost:8443/iframe) | [Call FedCM from a cross-origin iframe](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#call_fedcm_from_within_a_cross-origin_iframe) |
+| **Personalized Sign-in Button** | [`https://fedcm-demo-rp.localhost:8443/button`](https://fedcm-demo-rp.localhost:8443/button) | [`IdentityProvider.getUserInfo()`](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider#getuserinfo) |
+| **JSON Response in ID Assertion** | [`https://fedcm-demo-rp.localhost:8443/json-response`](https://fedcm-demo-rp.localhost:8443/json-response) | [ID assertion endpoint](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider#id-assertion-endpoint) |
+| **FedCM from Autofill** | [`https://fedcm-demo-rp.localhost:8443/fedcm-from-autofill`](https://fedcm-demo-rp.localhost:8443/fedcm-from-autofill) | [Conditional Mediation Explainer](https://github.com/w3c-fedid/FedCM/issues/694) |
+| **FedCM Metrics Endpoint** | [`https://fedcm-demo-rp.localhost:8443/metrics`](https://fedcm-demo-rp.localhost:8443/metrics) | [FedCM Developer Guide](https://developer.chrome.com/docs/identity/fedcm/overview) |
+| **Demo Menu** | [`https://fedcm-demo-rp.localhost:8443/menu`](https://fedcm-demo-rp.localhost:8443/menu) | — |

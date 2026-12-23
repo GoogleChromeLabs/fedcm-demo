@@ -1,6 +1,6 @@
 /*
  * @license
- * Copyright 2019 Google LLC All rights reserved.
+ * Copyright 2026 Google LLC All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,40 +14,59 @@
  * See the License for the specific language governing permissions and
  * limitations under the License
  *
- *
  * NOTE: This is not an officially supported Google product
  */
-const { getUser } = require('./db');
 
-/**
- * Checks CSRF protection using custom header `X-Requested-With`
- * If the session doesn't contain `signed-in`, consider the user is not authenticated.
- **/
-const sessionCheck = (req, res, next) => {
-  if (!req.session['signed-in']) {
-    return res.redirect(307, '/');
-  }
-  const user = getUser(req.session.username);
-  if (!user) {
-    return res.redirect(307, '/');
-  }
-  res.locals.user = user;
+"use strict";
 
-  next();
+const fedcmCsrfCheck = (req, res, next) => {
+  if (req.header("Sec-Fetch-Dest") === "webidentity") {
+    return next();
+  }
+  return res.status(400).json({ error: "Invalid FedCM request." });
 };
 
-const apiSessionCheck = (req, res, next) => {
-  if (!req.session['signed-in']) {
-    return res.status(401).json({ error: 'not signed in.' });
+const sameOriginCsrfCheck = (req, res, next) => {
+  if (req.header("X-Requested-With") !== "XMLHttpRequest") {
+    return res.status(400).json({ error: "Invalid access." });
   }
-  const user = getUser(req.session.username);
-  console.log('user:', user);
-  if (!user) {
-    return res.status(401).json({ error: 'User not found.' });
+  const secFetchSite = req.header("Sec-Fetch-Site");
+  if (secFetchSite && secFetchSite !== "same-origin") {
+    return res.status(403).json({ error: "Cross-site request rejected." });
   }
-  res.locals.user = user;
-
-  next();
+  return next();
 };
 
-module.exports = { sessionCheck, apiSessionCheck };
+function createSessionMiddleware(store) {
+  const sessionCheck = (req, res, next) => {
+    if (!req.session || !req.session["signed-in"]) {
+      return res.redirect(307, "/");
+    }
+    const user = store.getUser(req.session.username);
+    if (!user) {
+      return res.redirect(307, "/");
+    }
+    res.locals.user = user;
+    return next();
+  };
+
+  const apiSessionCheck = (req, res, next) => {
+    if (!req.session || !req.session["signed-in"]) {
+      return res.status(401).json({ error: "not signed in." });
+    }
+    const user = store.getUser(req.session.username);
+    if (!user) {
+      return res.status(401).json({ error: "User not found." });
+    }
+    res.locals.user = user;
+    return next();
+  };
+
+  return { sessionCheck, apiSessionCheck };
+}
+
+module.exports = {
+  fedcmCsrfCheck,
+  sameOriginCsrfCheck,
+  createSessionMiddleware,
+};
