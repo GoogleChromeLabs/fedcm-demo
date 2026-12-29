@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">FedCM RP Demo: Domain Hint (Passive)</h2>
+<h1 class="center">FedCM RP Demo: Domain Hint (Passive)</h1>
 <p id="unsupported" class="warning hidden">
   Your browser does not support FedCM.
 </p>
@@ -25,12 +25,12 @@
     This RP filters passive-mode accounts to <code>@allowed-domain.example</code> across IdP 1 and IdP 2. Sign in with <code>demo@allowed-domain.example</code> to see the prompt; other accounts are filtered out.
   </p>
   <div class="button-row">
-    <a id="idp" class="btn btn-filled" href="{{idp_origin}}">Go to IdP 1</a>
-    <a class="btn btn-outlined" href="{{idp2_origin}}">Go to IdP 2</a>
+    <a id="idp" class="btn btn-filled" href="{{idp_origin}}?back={{client_id}}/domain-hint-passive">Go to IdP 1</a>
+    <a class="btn btn-outlined" href="{{idp2_origin}}?back={{client_id}}/domain-hint-passive">Go to IdP 2</a>
   </div>
 </div>
 
-<div class="accordion">
+<section class="accordion" aria-label="Demo details">
   <details class="accordion-item" open>
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
@@ -53,7 +53,7 @@
       <p class="instructions">
         Specify <code>domainHint: "allowed-domain.example"</code> on each provider in passive mode:
       </p>
-      <pre><code>const credential = await navigator.credentials.get({
+      <pre tabindex="0"><code>const credential = await navigator.credentials.get({
   identity: {
     providers: [
       {
@@ -73,9 +73,9 @@
 });</code></pre>
     </div>
   </details>
-</div>
+</section>
 
-<script type="module">
+<script type="module" nonce="{{cspNonce}}">
   import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
   const clientId = "{{client_id}}";
@@ -124,7 +124,11 @@
       });
       $("#login").classList.add("hidden");
     } catch (err) {
-      console.error(err);
+      if (err?.name === "NetworkError" || err?.name === "AbortError") {
+        console.info("FedCM passive sign-in did not complete:", err.message);
+      } else {
+        console.error(err);
+      }
       toast(err.message);
     } finally {
       loading.stop();

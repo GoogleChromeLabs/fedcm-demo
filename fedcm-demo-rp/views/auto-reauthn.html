@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">FedCM RP Demo: Auto-Reauthentication &amp; Mediation Modes</h2>
+<h1 class="center">FedCM RP Demo: Auto-Reauthentication &amp; Mediation Modes</h1>
 <p id="unsupported" class="warning hidden">
   Your browser does not support FedCM.
 </p>
@@ -29,16 +29,16 @@
     <fieldset class="option-group">
       <legend>Mediation Mode (top-level <code>mediation</code>)</legend>
       <div class="option-list option-list-column">
-        <label class="option-item">
-          <input type="radio" name="mediation" value="optional" checked />
+        <label class="option-item" for="mediation-optional">
+          <input id="mediation-optional" type="radio" name="mediation" value="optional" checked />
           <span><code>optional</code> <span class="option-hint">— auto-reauthenticates returning users when eligible (default)</span></span>
         </label>
-        <label class="option-item">
-          <input type="radio" name="mediation" value="silent" />
+        <label class="option-item" for="mediation-silent">
+          <input id="mediation-silent" type="radio" name="mediation" value="silent" />
           <span><code>silent</code> <span class="option-hint">— auto-reauthenticates silently or fails without UI</span></span>
         </label>
-        <label class="option-item">
-          <input type="radio" name="mediation" value="required" />
+        <label class="option-item" for="mediation-required">
+          <input id="mediation-required" type="radio" name="mediation" value="required" />
           <span><code>required</code> <span class="option-hint">— always shows the account chooser</span></span>
         </label>
       </div>
@@ -52,7 +52,7 @@
   <div id="status-note" class="status-note hidden" role="status" aria-live="polite"></div>
 </div>
 
-<div class="accordion">
+<section class="accordion" aria-label="Demo details">
   <details class="accordion-item" open>
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
@@ -75,7 +75,7 @@
       <p class="instructions">
         Pass <code>mediation</code> at the top level of <code>navigator.credentials.get()</code> (passive mode), check <code>credential.isAutoSelected</code>, and call <code>navigator.credentials.preventSilentAccess()</code> when the user signs out:
       </p>
-      <pre><code>const credential = await navigator.credentials.get({
+      <pre tabindex="0"><code>const credential = await navigator.credentials.get({
   mediation: "optional",
   identity: {
     providers: [{
@@ -91,9 +91,9 @@ console.log("Auto-selected:", credential.isAutoSelected);
 await navigator.credentials.preventSilentAccess();</code></pre>
     </div>
   </details>
-</div>
+</section>
 
-<script type="module">
+<script type="module" nonce="{{cspNonce}}">
   import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
   const configURL = "{{idp_origin}}/fedcm.json";

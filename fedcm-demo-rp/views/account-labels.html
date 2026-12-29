@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">FedCM RP Demo: Custom Account Labels</h2>
+<h1 class="center">FedCM RP Demo: Custom Account Labels</h1>
 <p id="unsupported" class="warning hidden">
   Your browser does not support FedCM.
 </p>
@@ -26,8 +26,9 @@
   </p>
   <fieldset class="config-picker">
     <legend>Select IdP config URL</legend>
-    <label class="radio-option">
+    <label class="radio-option" for="label-developer">
       <input
+        id="label-developer"
         type="radio"
         name="account-label"
         value="developer"
@@ -38,8 +39,9 @@
         <span class="radio-meta"><code>{{idp_origin}}/fedcm-developer.json</code> (<code>account_label: "developer"</code>)</span>
       </span>
     </label>
-    <label class="radio-option">
+    <label class="radio-option" for="label-personal">
       <input
+        id="label-personal"
         type="radio"
         name="account-label"
         value="personal"
@@ -49,8 +51,9 @@
         <span class="radio-meta"><code>{{idp_origin}}/fedcm-personal.json</code> (<code>account_label: "personal"</code>)</span>
       </span>
     </label>
-    <label class="radio-option">
+    <label class="radio-option" for="label-all">
       <input
+        id="label-all"
         type="radio"
         name="account-label"
         value="all"
@@ -63,11 +66,11 @@
   </fieldset>
   <button id="sign-in" type="button" class="btn btn-filled">Sign in with IdP</button>
   <p class="instructions">
-    Tip: sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> with <code>multiple-accounts</code> to see <code>agektmr</code> (<code>developer</code>), <code>john.doe</code> (<code>personal</code> + <code>developer</code>), and <code>multiple-accounts</code> (unlabeled) filtered live by the chosen configURL.
+    Tip: the default <code>demo@example.com</code> account matches <strong>Personal accounts</strong> (and <strong>All accounts</strong>). Sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> with <code>multiple-accounts</code> to see all 3 label combinations filtered live: <code>agektmr</code> (<code>developer</code>), <code>john.doe</code> (<code>personal</code> + <code>developer</code>), and <code>multiple-accounts</code> (unlabeled).
   </p>
 </div>
 
-<div class="accordion">
+<section class="accordion" aria-label="Demo details">
   <details class="accordion-item" open>
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
@@ -93,7 +96,7 @@
       <p class="instructions">
         1. Declare shared <code>accounts_endpoint</code> and <code>login_url</code> in <code>/.well-known/web-identity</code> to enable multiple config URLs:
       </p>
-      <pre><code>{
+      <pre tabindex="0"><code>{
   "provider_urls": ["{{idp_origin}}/fedcm.json"],
   "accounts_endpoint": "/auth/accounts",
   "login_url": "/login"
@@ -101,7 +104,7 @@
       <p class="instructions">
         2. Serve labeled config files with a top-level <code>account_label</code> and return <code>label_hints</code> on accounts from <code>/auth/accounts</code>:
       </p>
-      <pre><code>// {{idp_origin}}/fedcm-developer.json
+      <pre tabindex="0"><code>// {{idp_origin}}/fedcm-developer.json
 {
   "accounts_endpoint": "/auth/accounts",
   "client_metadata_endpoint": "/auth/metadata",
@@ -122,7 +125,7 @@
       <p class="instructions">
         3. On the RP, pass the desired config URL in <code>navigator.credentials.get()</code>:
       </p>
-      <pre><code>const credential = await navigator.credentials.get({
+      <pre tabindex="0"><code>const credential = await navigator.credentials.get({
   identity: {
     mode: "active",
     providers: [{
@@ -134,9 +137,9 @@
 });</code></pre>
     </div>
   </details>
-</div>
+</section>
 
-<script type="module">
+<script type="module" nonce="{{cspNonce}}">
   import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
   const CONFIG_URLS = {

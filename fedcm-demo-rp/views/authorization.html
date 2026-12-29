@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">FedCM RP Demo: Authorization (Continuation API)</h2>
+<h1 class="center">FedCM RP Demo: Authorization (Continuation API)</h1>
 <p id="unsupported" class="warning hidden">
   Your browser does not support FedCM.
 </p>
@@ -30,7 +30,7 @@
   </p>
 </div>
 
-<div class="accordion">
+<section class="accordion" aria-label="Demo details">
   <details class="accordion-item" open>
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
@@ -51,9 +51,9 @@
     <summary class="accordion-header">How to implement</summary>
     <div class="accordion-content">
       <p class="instructions">
-        Pass extra parameters such as <code>scope</code> inside <code>params</code> on the provider entry:
+        1. On the RP, pass extra parameters such as <code>scope</code> inside <code>params</code> on the provider entry:
       </p>
-      <pre><code>const credential = await navigator.credentials.get({
+      <pre tabindex="0"><code>const credential = await navigator.credentials.get({
   identity: {
     mode: "active",
     providers: [{
@@ -66,11 +66,26 @@
     }],
   },
 });</code></pre>
+      <p class="instructions">
+        2. On the IdP's <code>id_assertion_endpoint</code>, return <code>continue_on</code> instead of <code>token</code> when additional consent is needed:
+      </p>
+      <pre tabindex="0"><code>// POST /auth/idtokens response
+{
+  "continue_on": "/authorization?tx=..."
+}</code></pre>
+      <p class="instructions">
+        3. Inside the pop-up page opened at <code>continue_on</code>, call <code>IdentityProvider.resolve(token)</code> on approval or <code>IdentityProvider.close()</code> on rejection:
+      </p>
+      <pre tabindex="0"><code>// User clicks Accept:
+IdentityProvider.resolve(token);
+
+// User clicks Reject:
+IdentityProvider.close();</code></pre>
     </div>
   </details>
-</div>
+</section>
 
-<script type="module">
+<script type="module" nonce="{{cspNonce}}">
   import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
   const configURL = "{{idp_origin}}/fedcm.json";

@@ -19,16 +19,45 @@
 export const $ = document.querySelector.bind(document);
 
 let toastTimer;
+let toastAnnounceTimer;
 
 export function toast(message) {
   const sb = document.getElementById("snackbar");
   if (!sb) return;
   clearTimeout(toastTimer);
-  sb.textContent = message || "An unexpected error occurred.";
-  sb.classList.add("show");
+  clearTimeout(toastAnnounceTimer);
+
+  const text = message || "An unexpected error occurred.";
+  const show = () => {
+    if (typeof sb.showPopover === "function") {
+      if (!sb.matches(":popover-open")) {
+        sb.showPopover();
+      }
+    } else {
+      sb.classList.add("show");
+    }
+  };
+  const hide = () => {
+    if (typeof sb.hidePopover === "function") {
+      if (sb.matches(":popover-open")) {
+        sb.hidePopover();
+      }
+    } else {
+      sb.classList.remove("show");
+    }
+  };
+
+  // Open the top-layer popover first, then update live-region text on the next
+  // tick so assistive technologies announce repeated notifications reliably.
+  sb.textContent = "";
+  show();
+  toastAnnounceTimer = setTimeout(() => {
+    sb.textContent = text;
+  }, 50);
+
   toastTimer = setTimeout(() => {
-    sb.classList.remove("show");
-  }, 3500);
+    hide();
+  }, 4000);
 }
 
 export const loading = {
@@ -97,6 +126,7 @@ export function renderSignedIn(
 
   const status = document.createElement("p");
   status.className = "signed-in-status";
+  status.tabIndex = -1;
   status.textContent = "You are signed in!";
   container.appendChild(status);
 
@@ -106,6 +136,10 @@ export function renderSignedIn(
     img.src = safePictureUrl;
     img.alt = user.name ? `${user.name} avatar` : "User avatar";
     img.className = "picture";
+    img.width = 64;
+    img.height = 64;
+    img.decoding = "async";
+    img.referrerPolicy = "no-referrer";
     container.appendChild(img);
   }
 
@@ -131,6 +165,7 @@ export function renderSignedIn(
       container.appendChild(titleEl);
     }
     const pre = document.createElement("pre");
+    pre.tabIndex = 0;
     const code = document.createElement("code");
     code.textContent = JSON.stringify(payloadData, null, 2);
     pre.appendChild(code);
@@ -174,4 +209,5 @@ export function renderSignedIn(
     " to unlink the IdP account from this RP."
   );
   container.appendChild(hint);
+  status.focus({ preventScroll: true });
 }
