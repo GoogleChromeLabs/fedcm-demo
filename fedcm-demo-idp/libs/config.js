@@ -177,7 +177,7 @@ function loadConfig(env = process.env) {
       ? String(env.SESSION_SECRET)
       : crypto.randomBytes(32).toString("hex");
 
-  const useSecureCookies = !isDevEnv && origin.startsWith("https:");
+  const useSecureCookies = origin.startsWith("https:");
   const sessionCookieName = useSecureCookies
     ? "__Host-fedcm-idp.sid"
     : "fedcm-idp.sid";

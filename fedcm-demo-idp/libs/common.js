@@ -46,6 +46,7 @@ function isValidPictureUrl(value, isDevEnv = false) {
 const fedcmCsrfCheck = (req, res, next) => {
   res.vary("Sec-Fetch-Dest");
   if (req.header("Sec-Fetch-Dest") === "webidentity") {
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     return next();
   }
   return res.status(400).json({ error: "Invalid FedCM request." });

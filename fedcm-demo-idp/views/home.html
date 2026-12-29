@@ -49,7 +49,7 @@
       type="text"
       autocomplete="given-name"
       maxlength="64"
-      pattern="[\p{L}\p{N}\s'._\-]{1,64}"
+      pattern="(?=.*\S)[\p{L}\p{M}\p{N}\s'._\-]{1,64}"
       value="{{given_name}}"
       {{#if demo_account}}disabled{{/if}}
       required
@@ -63,7 +63,7 @@
       type="text"
       autocomplete="family-name"
       maxlength="64"
-      pattern="[\p{L}\p{N}\s'._\-]{1,64}"
+      pattern="(?=.*\S)[\p{L}\p{M}\p{N}\s'._\-]{1,64}"
       value="{{family_name}}"
       {{#if demo_account}}disabled{{/if}}
       required

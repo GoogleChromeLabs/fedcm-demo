@@ -30,11 +30,13 @@ const {
 } = require("./common");
 
 const USERNAME_REGEX = /^[a-zA-Z0-9._@+-]{1,128}$/;
-const NAME_REGEX = /^[\p{L}\p{N}\s'._-]{1,64}$/u;
+const NAME_REGEX = /^(?=.*\S)[\p{L}\p{M}\p{N}\s'._-]{1,64}$/u;
 
 const CONTINUATION_TX_TTL_MS = 5 * 60 * 1000;
 const MAX_PENDING_CONTINUATIONS = 10;
 const MAX_CONSUMED_CONTINUATIONS = 5000;
+const MAX_SCOPE_LENGTH = 256;
+const MAX_SCOPE_COUNT = 16;
 
 const MAX_METRICS_KEYS = 32;
 const MAX_METRICS_KEY_LEN = 64;
@@ -792,6 +794,13 @@ function createAuthRouter({ config, store, keyManager }) {
         scope !== undefined && scope !== null ? String(scope).trim() : "";
 
       if (normalizedScope.length > 0) {
+        const scopeTokens = normalizedScope.split(/[\s,]+/).filter(Boolean);
+        if (
+          normalizedScope.length > MAX_SCOPE_LENGTH ||
+          scopeTokens.length > MAX_SCOPE_COUNT
+        ) {
+          return res.status(400).json({ error: "Invalid scope." });
+        }
         const tx = createPendingContinuation(req, {
           accountId: user.id,
           clientId,
@@ -863,6 +872,13 @@ function createAuthRouter({ config, store, keyManager }) {
         scope !== undefined && scope !== null ? String(scope).trim() : "";
 
       if (normalizedScope.length > 0) {
+        const scopeTokens = normalizedScope.split(/[\s,]+/).filter(Boolean);
+        if (
+          normalizedScope.length > MAX_SCOPE_LENGTH ||
+          scopeTokens.length > MAX_SCOPE_COUNT
+        ) {
+          return res.status(400).json({ error: "Invalid scope." });
+        }
         const tx = createPendingContinuation(req, {
           accountId: user.id,
           clientId,

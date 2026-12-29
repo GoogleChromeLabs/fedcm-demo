@@ -489,13 +489,15 @@ h1 {
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
 }
 
-#snackbar:not([popover]) {
-  visibility: hidden;
-  z-index: 2000;
-}
+@supports not selector(:popover-open) {
+  #snackbar {
+    visibility: hidden;
+    z-index: 2000;
+  }
 
-#snackbar:not([popover]).show {
-  visibility: visible;
+  #snackbar.show {
+    visibility: visible;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

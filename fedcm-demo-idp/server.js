@@ -45,6 +45,16 @@ const { createCompressionMiddleware } = require("./libs/compression");
 const IFRAME_NONCE_TTL_MS = 10 * 60 * 1000;
 const IFRAME_NONCE_MAX_AGE_S = Math.floor(IFRAME_NONCE_TTL_MS / 1000);
 const MAX_IFRAME_NONCES = 5000;
+const COMPRESSIBLE_STATIC_EXTS = new Set([
+  ".css",
+  ".html",
+  ".js",
+  ".json",
+  ".mjs",
+  ".svg",
+  ".txt",
+  ".xml",
+]);
 
 const ERROR_DETAILS = Object.freeze({
   invalid_request: {
@@ -237,7 +247,7 @@ function createApp(env = process.env) {
   app.use(
     express.static(publicDir, {
       cacheControl: false,
-      setHeaders: (res) => {
+      setHeaders: (res, filePath) => {
         res.setHeader("Access-Control-Allow-Origin", "*");
         res.setHeader("Access-Control-Allow-Methods", "GET");
         res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
@@ -245,6 +255,9 @@ function createApp(env = process.env) {
           "Cache-Control",
           "public, max-age=3600, stale-while-revalidate=86400"
         );
+        if (COMPRESSIBLE_STATIC_EXTS.has(path.extname(filePath).toLowerCase())) {
+          res.vary("Accept-Encoding");
+        }
       },
     })
   );
@@ -553,6 +566,7 @@ function createApp(env = process.env) {
   });
 
   app.get("/error.html", (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     const rawType =
       typeof req.query.type === "string" ? req.query.type.trim() : "";
     const details = Object.hasOwn(ERROR_DETAILS, rawType)
@@ -577,6 +591,7 @@ function createApp(env = process.env) {
   app.get("/iframe", (req, res) => {
     res.removeHeader("X-Frame-Options");
     res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    res.setHeader("Cache-Control", "no-store");
     const connectSrc =
       config.role === "idp2" ? `'self' ${config.idp1Url}` : "'self'";
     res.setHeader(
@@ -588,7 +603,6 @@ function createApp(env = process.env) {
     );
 
     if (config.role === "idp2") {
-      res.setHeader("Cache-Control", "no-store");
       const { nonceId, value: nonce } = issueIframeNonce();
       const cookieHeader = config.useSecureCookies
         ? `${config.iframeNonceCookieName}=${nonceId}; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=${IFRAME_NONCE_MAX_AGE_S}`
@@ -613,6 +627,7 @@ function createApp(env = process.env) {
   app.get("/iframe-storage-access", (req, res) => {
     res.removeHeader("X-Frame-Options");
     res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    res.setHeader("Cache-Control", "no-store");
     res.setHeader(
       "Content-Security-Policy",
       buildCsp(res.locals.cspNonce, config.rpUrl, { isDevEnv: config.isDevEnv })

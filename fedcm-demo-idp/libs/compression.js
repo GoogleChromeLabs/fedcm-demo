@@ -26,28 +26,41 @@ const MAX_BUFFER_BYTES = 2 * 1024 * 1024;
 const COMPRESSIBLE_RE =
   /^(?:text\/|application\/(?:javascript|json|xml|xhtml\+xml|x-javascript)|image\/svg\+xml)/i;
 
-function parseQuality(header, encoding) {
-  const pattern = new RegExp(
-    `(?:^|,)\\s*${encoding}(?:\\s*;\\s*q=([0-9.]+))?\\s*(?:,|$)`,
-    "i"
-  );
-  const match = pattern.exec(header);
-  if (!match) {
-    return 0;
-  }
-  if (match[1] === undefined) {
-    return 1;
-  }
-  const q = Number(match[1]);
-  return Number.isFinite(q) ? q : 0;
-}
-
 function selectEncoding(acceptEncoding) {
   if (typeof acceptEncoding !== "string" || acceptEncoding.trim() === "") {
     return null;
   }
-  const brQ = parseQuality(acceptEncoding, "br");
-  const gzipQ = parseQuality(acceptEncoding, "gzip");
+
+  let brQ = 0;
+  let gzipQ = 0;
+
+  for (const part of acceptEncoding.split(",")) {
+    const [rawName, ...params] = part.split(";");
+    const name = rawName.trim().toLowerCase();
+    if (name !== "br" && name !== "gzip") {
+      continue;
+    }
+
+    let q = 1;
+    for (const param of params) {
+      const eqIdx = param.indexOf("=");
+      if (eqIdx <= 0) {
+        continue;
+      }
+      if (param.slice(0, eqIdx).trim().toLowerCase() === "q") {
+        const parsed = Number(param.slice(eqIdx + 1).trim());
+        q = Number.isFinite(parsed) ? parsed : 0;
+        break;
+      }
+    }
+
+    if (name === "br") {
+      brQ = Math.max(brQ, q);
+    } else if (name === "gzip") {
+      gzipQ = Math.max(gzipQ, q);
+    }
+  }
+
   if (brQ > 0 && brQ >= gzipQ) {
     return "br";
   }
@@ -66,11 +79,10 @@ function isCompressible(contentType) {
 
 function createCompressionMiddleware() {
   return (req, res, next) => {
-    if (req.method === "HEAD") {
-      return next();
-    }
-
-    const encoding = selectEncoding(req.headers["accept-encoding"]);
+    const isHead = req.method === "HEAD";
+    const encoding = isHead
+      ? null
+      : selectEncoding(req.headers["accept-encoding"]);
     const origWrite = res.write.bind(res);
     const origEnd = res.end.bind(res);
 
@@ -95,6 +107,7 @@ function createCompressionMiddleware() {
       const contentLength = Number(res.getHeader("Content-Length"));
 
       if (
+        isHead ||
         !encoding ||
         res.headersSent ||
         status < 200 ||
@@ -190,6 +203,7 @@ function createCompressionMiddleware() {
 
       res.setHeader("Content-Encoding", encoding);
       res.setHeader("Content-Length", String(compressed.length));
+      res.removeHeader("Accept-Ranges");
 
       const etag = res.getHeader("ETag");
       if (typeof etag === "string" && !etag.startsWith("W/")) {
