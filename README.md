@@ -22,7 +22,7 @@ A local **Caddy** reverse proxy fronts all three processes over HTTPS on `:8443`
 
 ### Prerequisites
 
-1. **Node.js 24 LTS** (and npm). Node 24's built-in `--env-file-if-exists=.env` flag loads local environment variables without extra tooling.
+1. **Node.js 24 LTS** (pinned in `.nvmrc`; run `nvm use` if using nvm) and npm. Node 24's built-in `--env-file-if-exists=.env` flag loads local environment variables without extra tooling.
 2. **Free local ports `8080`, `8081`, `8082`, and `8443`**. You can check for conflicts with:
 
    ```bash
@@ -44,8 +44,11 @@ The defaults in `.env.example` configure the three local `.localhost:8443` origi
 No build step is needed. From the repository root:
 
 ```bash
-# Install root, RP, and IdP dependencies
-npm install
+# Install root dev/test tooling (Caddy, ESLint, Playwright)
+npm ci
+
+# Install RP and IdP service dependencies cleanly without mutating lockfiles
+npm run setup
 
 # Start RP, IdP 1, IdP 2, and the Caddy HTTPS proxy
 npm start
@@ -55,9 +58,9 @@ npm start
 
 `npm start` launches:
 
-- `RP` (`fedcm-demo-rp/server.js`) on `http://localhost:8080` → `https://fedcm-demo-rp.localhost:8443`
-- `IDP1` (`IDP_ROLE=idp1`, `fedcm-demo-idp/server.js`) on `http://localhost:8081` → `https://fedcm-demo-idp.localhost:8443`
-- `IDP2` (`IDP_ROLE=idp2`, `fedcm-demo-idp/server.js`) on `http://localhost:8082` → `https://fedcm-demo-idp-2.localhost:8443`
+- `RP` (`fedcm-demo-rp/server.js`) on `http://127.0.0.1:8080` → `https://fedcm-demo-rp.localhost:8443`
+- `IDP1` (`IDP_ROLE=idp1`, `fedcm-demo-idp/server.js`) on `http://127.0.0.1:8081` → `https://fedcm-demo-idp.localhost:8443`
+- `IDP2` (`IDP_ROLE=idp2`, `fedcm-demo-idp/server.js`) on `http://127.0.0.1:8082` → `https://fedcm-demo-idp-2.localhost:8443`
 - `CADDY` (`Caddyfile`), after all three HTTP servers are listening. Logs are written to `caddy.log`.
 
 Modern Chromium browsers resolve `*.localhost` to `127.0.0.1` automatically (RFC 6761) without editing `/etc/hosts`.
@@ -76,10 +79,14 @@ Live hosted instances are available at:
 - [https://fedcm-demo-idp.dev](https://fedcm-demo-idp.dev) — Identity Provider 1 (IdP 1)
 - [https://fedcm-demo-idp-2.dev](https://fedcm-demo-idp-2.dev) — Identity Provider 2 (IdP 2)
 
-## Linting and Testing
+Both services expose `GET /health` and `GET /healthz` (`200 {"status":"ok"}`, with IdP also returning `role`). On Cloud Run, Google Front End (GFE) reserves `/healthz` on external requests (returning `404`), so use `/health` for external health probes and container `HEALTHCHECK`s.
+
+## Setup, Linting, and Testing
 
 | Command | Description |
 | :--- | :--- |
+| `npm run setup` | Install `fedcm-demo-rp` and `fedcm-demo-idp` dependencies with `npm ci --ignore-scripts`. |
+| `npm run check` | Run all non-browser quality gates (`lint:headers`, `lint:files`, `lint`, and `test:api`). |
 | `npm run lint` | Run ESLint across `fedcm-demo-rp`, `fedcm-demo-idp`, `lint-scripts`, and `tests`. |
 | `npm run lint:headers` | Verify Apache 2.0 license and disclaimer headers on tracked files. |
 | `npm run lint:files` | Verify required documentation files (`README.md`, `LICENSE`) across root and services. |
@@ -92,14 +99,14 @@ All demo routes are also linked from the RP menu at [`/menu`](https://fedcm-demo
 
 | Feature | Demo Route | Documentation |
 | :--- | :--- | :--- |
-| **Passive Mode** | [`https://fedcm-demo-rp.localhost:8443/`](https://fedcm-demo-rp.localhost:8443/) | [FedCM Auto-reauthentication](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#auto-reauthn) |
-| **Active Mode** | [`https://fedcm-demo-rp.localhost:8443/active-mode`](https://fedcm-demo-rp.localhost:8443/active-mode) | [FedCM UI Modes](https://developer.chrome.com/docs/identity/fedcm/overview#fedcm_ui_modes) |
+| **Passive Mode** | [`https://fedcm-demo-rp.localhost:8443/`](https://fedcm-demo-rp.localhost:8443/) | [FedCM UI Modes (Passive)](https://developer.chrome.com/docs/identity/fedcm/overview#fedcm_ui_modes) |
+| **Active Mode** | [`https://fedcm-demo-rp.localhost:8443/active-mode`](https://fedcm-demo-rp.localhost:8443/active-mode) | [FedCM UI Modes (Active)](https://developer.chrome.com/docs/identity/fedcm/overview#fedcm_ui_modes) |
 | **Auto-Reauthentication & Mediation Modes** | [`https://fedcm-demo-rp.localhost:8443/auto-reauthn`](https://fedcm-demo-rp.localhost:8443/auto-reauthn) | [FedCM Auto-reauthentication](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#auto-reauthn) |
 | **Multiple Identity Providers (Passive)** | [`https://fedcm-demo-rp.localhost:8443/multi-idp`](https://fedcm-demo-rp.localhost:8443/multi-idp) | [Multiple IdPs](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider) |
 | **Multiple Identity Providers (Active)** | [`https://fedcm-demo-rp.localhost:8443/multi-idp-active`](https://fedcm-demo-rp.localhost:8443/multi-idp-active) | [Multiple IdPs](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider) |
 | **Login Hint** | [`https://fedcm-demo-rp.localhost:8443/login-hint`](https://fedcm-demo-rp.localhost:8443/login-hint) | [Using `loginHint`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#login-hint) |
-| **Domain Hint (Active)** | [`https://fedcm-demo-rp.localhost:8443/domain-hint`](https://fedcm-demo-rp.localhost:8443/domain-hint) | [Using `domain_hint`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#domain-hint) |
-| **Domain Hint (Passive)** | [`https://fedcm-demo-rp.localhost:8443/domain-hint-passive`](https://fedcm-demo-rp.localhost:8443/domain-hint-passive) | [Using `domain_hint`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#domain-hint) |
+| **Domain Hint (Active)** | [`https://fedcm-demo-rp.localhost:8443/domain-hint`](https://fedcm-demo-rp.localhost:8443/domain-hint) | [Using `domainHint` / `domain_hints`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#domain-hint) |
+| **Domain Hint (Passive)** | [`https://fedcm-demo-rp.localhost:8443/domain-hint-passive`](https://fedcm-demo-rp.localhost:8443/domain-hint-passive) | [Using `domainHint` / `domain_hints`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#domain-hint) |
 | **Custom Account Labels** | [`https://fedcm-demo-rp.localhost:8443/account-labels`](https://fedcm-demo-rp.localhost:8443/account-labels) | [Custom Account Labels &amp; Multiple Config URLs](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider) |
 | **RP Context Strings** | [`https://fedcm-demo-rp.localhost:8443/context`](https://fedcm-demo-rp.localhost:8443/context) | [RP Context Strings](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#context) |
 | **Alternative Fields (Fields API)** | [`https://fedcm-demo-rp.localhost:8443/alternative-fields`](https://fedcm-demo-rp.localhost:8443/alternative-fields) | [Alternative Fields](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#fields) |
@@ -115,3 +122,10 @@ All demo routes are also linked from the RP menu at [`/menu`](https://fedcm-demo
 | **IdP Registration API** | [`https://fedcm-demo-rp.localhost:8443/idp-registration`](https://fedcm-demo-rp.localhost:8443/idp-registration) | [FedCM Spec & Proposals (`#fedcm-idp-registration`)](https://github.com/w3c-fedid/FedCM) |
 | **Lightweight FedCM (Accounts Push)** | [`https://fedcm-demo-rp.localhost:8443/lightweight`](https://fedcm-demo-rp.localhost:8443/lightweight) | [FedCM Spec & Proposals (`#fedcm-lightweight-mode`)](https://github.com/w3c-fedid/FedCM) |
 | **Demo Menu** | [`https://fedcm-demo-rp.localhost:8443/menu`](https://fedcm-demo-rp.localhost:8443/menu) | — |
+
+## Contributing & Security
+
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) for contribution workflow, architectural invariants, and verification gates.
+- Participation is governed by our [Code of Conduct](docs/code-of-conduct.md).
+- Report security issues privately following [SECURITY.md](SECURITY.md).
+

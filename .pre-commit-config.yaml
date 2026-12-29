@@ -14,22 +14,26 @@
 #
 # **This is not an officially supported Google product**
 repos:
-  -   repo: local
-      hooks:
-        -   id: check-headers
-            name: Check for license and disclaimer headers
-            entry: node lint-scripts/check-headers.js
-            language: node
-            # The script will run on all changed files and use its internal
-            # logic to ignore files that don't need headers.
-            # We can use 'exclude' for very common patterns to improve performance.
-            exclude: \.(lock|json|png|jpg|jpeg|svg|wasm)$
+  - repo: local
+    hooks:
+      - id: check-headers
+        name: Check for Apache 2.0 license and Google disclaimer headers
+        entry: node lint-scripts/check-headers.js
+        language: system
+        # The script runs on changed files and uses its own ignore list
+        # for files that do not require license headers.
+        exclude: \.(lock|json|png|jpg|jpeg|svg|wasm)$
 
-        -   id: check-required-files
-            name: Check for README and CONTRIBUTING.md files in demos
-            entry: node lint-scripts/check-required-files.js
-            language: node
-            # This hook checks directory structure, so it should run once.
-            # It inspects the repo state, not individual files.
-            files: '.*'
-            pass_filenames: false
+      - id: check-required-files
+        name: Check for required README.md and LICENSE files in demos
+        entry: node lint-scripts/check-required-files.js
+        language: system
+        files: '.*'
+        pass_filenames: false
+
+      - id: eslint
+        name: Lint JavaScript with ESLint
+        entry: npm run lint
+        language: system
+        files: \.(m?js)$
+        pass_filenames: false

@@ -19,17 +19,19 @@ FROM node:24-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 
-COPY --chown=node:node package.json package-lock.json ./
-RUN npm ci --omit=dev
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
-COPY --chown=node:node server.js ./
-COPY --chown=node:node libs ./libs
-COPY --chown=node:node views ./views
-COPY --chown=node:node public ./public
-COPY --chown=node:node .data ./.data
+COPY server.js ./
+COPY libs ./libs
+COPY views ./views
+COPY public ./public
+COPY .data ./.data
 
 USER node
-
 EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:' + ((process.env.IDP_ROLE === 'idp2' ? process.env.IDP2_PORT : process.env.IDP1_PORT) || process.env.PORT || 8080) + '/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
 
 CMD ["node", "server.js"]

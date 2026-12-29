@@ -16,18 +16,14 @@
 #
 #  NOTE: This is not an officially supported Google product
 
-LOG_FILE="caddy.log"
+set -euo pipefail
 
+LOG_FILE="caddy.log"
 
 echo "Attempting to stop any running Caddy instances..."
 npx caddy stop > /dev/null 2>&1 || true
 
-printf "Starting Caddy local cross-site environment proxy. Logs will appear in \e]8;;file://$PWD/caddy.log\acaddy.log\e]8;;\a\n"
+printf 'Starting Caddy local cross-site environment proxy. Logs will appear in \e]8;;file://%s/%s\a%s\e]8;;\a\n' "$PWD" "${LOG_FILE}" "${LOG_FILE}"
 
-( 
-    npx caddy run --config Caddyfile > "${LOG_FILE}" 2>&1
-) || {
-  # This code runs ONLY if the Caddy process exits with a non-zero status (an error).
-  echo "Caddy process failed. See ${LOG_FILE} for details." >&2
-  exit 1 # Ensure the script exits with a failure code
-}
+exec npx caddy run --config Caddyfile > "${LOG_FILE}" 2>&1
+

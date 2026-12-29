@@ -15,10 +15,10 @@ It works alongside the [IdP Demo](../fedcm-demo-idp) in this repository.
 
 ### 1. Install dependencies
 
-From `fedcm-demo-rp/`:
+From `fedcm-demo-rp/` (or run `npm run setup` from the repository root):
 
 ```bash
-npm ci
+npm ci --ignore-scripts
 ```
 
 The server has only 4 runtime dependencies (`express`, `express-session`, `handlebars`, `jose`) and requires no build step.
@@ -50,7 +50,7 @@ The server fails fast on startup if `RP_URL`, `IDP1_URL`, or `IDP2_URL` is missi
 npm start
 ```
 
-When running the full multi-origin demo locally behind the monorepo's Caddy proxy (`npm start` from the repo root), the RP listens on port `8080` and is served at `https://fedcm-demo-rp.localhost:8443`.
+When running the full multi-origin demo locally behind the monorepo's Caddy proxy (`npm start` from the repo root), the RP listens on port `8080` and is served at `https://fedcm-demo-rp.localhost:8443`. Run `npm run check` from the repository root to execute header checks, linters, and API tests.
 
 ## Demo Routes
 
@@ -62,8 +62,8 @@ When running the full multi-origin demo locally behind the monorepo's Caddy prox
 | `/multi-idp` | Multiple Identity Providers (Passive) |
 | `/multi-idp-active` | Multiple Identity Providers (Active) |
 | `/login-hint` | Login Hint (`loginHint` account filtering) |
-| `/domain-hint` | Domain Hint (Active) |
-| `/domain-hint-passive` | Domain Hint (Passive) |
+| `/domain-hint` | Domain Hint (Active) (`domainHint` matched against IdP `domain_hints`) |
+| `/domain-hint-passive` | Domain Hint (Passive) (`domainHint` matched against IdP `domain_hints`) |
 | `/account-labels` | Custom Account Labels (`account_label` & `label_hints`) |
 | `/context` | RP Context Strings (`signin`, `signup`, `use`, `continue`) |
 | `/alternative-fields` | Interactive Fields API (`fields`, `fields: []`, and `disclosure_shown_for`) |
@@ -80,7 +80,8 @@ When running the full multi-origin demo locally behind the monorepo's Caddy prox
 | `/lightweight` | Lightweight FedCM (Accounts Push via `navigator.login.setStatus()`) |
 | `/menu` | Categorized index of all demos and IdP links |
 | `/home` | Authenticated RP home page (requires session) |
-| `/healthz` | Health check endpoint (`200 {"status":"ok"}`) |
+| `/health` | Health check endpoint (`200 {"status":"ok"}`); preferred for external probes and container `HEALTHCHECK`s |
+| `/healthz` | Legacy/local health check alias (`200 {"status":"ok"}`); note Cloud Run's Google Front End (GFE) reserves `/healthz` externally (`404`) |
 
 ## Security Notes
 

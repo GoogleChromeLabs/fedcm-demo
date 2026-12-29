@@ -1,6 +1,12 @@
 node_modules
 .env
+.env.*
+*.log
+npm-debug.log*
 .data
 dist
 *.md
 .git
+Dockerfile
+.dockerignore
+

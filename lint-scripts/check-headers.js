@@ -34,8 +34,12 @@ const IGNORE_CONFIG = {
   ],
    filenames: [
       'LICENSE',
+      'CODEOWNERS',
+      '.nvmrc',
       '.gitignore',
       '.dockerignore',
+      '.prettierignore',
+      '.stylelintignore',
       '.npmrc',
       '.pre-commit-config.yaml',
       'requirements.txt',

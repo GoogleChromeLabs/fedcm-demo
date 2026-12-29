@@ -1,0 +1,88 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# NOTE: This is not an officially supported Google product
+
+name: Bug report
+description: Report a bug in the FedCM RP or IdP demos
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repository contains reference demos for the FedCM API.
+        For Chromium browser bugs, please report them at [issues.chromium.org](https://issues.chromium.org/issues/new).
+        For security vulnerabilities, follow [`SECURITY.md`](https://github.com/GoogleChromeLabs/fedcm-demo/blob/main/SECURITY.md) instead of opening a public issue.
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where did you encounter this bug?
+      options:
+        - Deployed demos (fedcm-demo-rp.dev / fedcm-demo-idp.dev)
+        - Local HTTPS environment (npm start / *.localhost:8443)
+        - Automated tests (npm run test:api / npm run test:e2e)
+        - Docker / Cloud Run deployment
+    validations:
+      required: true
+
+  - type: input
+    id: route
+    attributes:
+      label: Affected demo route or component
+      description: Which demo page, endpoint, or service is affected?
+      placeholder: e.g. /active-mode, /multi-idp, fedcm-demo-idp
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS version
+      description: Include your browser version, OS, and any relevant chrome://flags enabled.
+      placeholder: e.g. Chrome 135.0 on macOS 15 (#fedcm-idp-registration enabled)
+    validations:
+      required: true
+
+  - type: input
+    id: node-version
+    attributes:
+      label: Node.js version (for local or test issues)
+      description: Output of `node -v`. This repository targets Node.js 24 LTS.
+      placeholder: e.g. v24.x.x
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Expected vs. actual behavior
+      description: Describe what you expected to happen and what happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Provide clear steps to reproduce the issue.
+      placeholder: |
+        1. Sign in on IdP 1 at ...
+        2. Open RP demo route ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console, network, or server logs (optional)
+      description: Paste any relevant DevTools console errors, FedCM network errors, or server output.
