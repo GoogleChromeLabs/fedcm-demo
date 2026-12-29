@@ -20,9 +20,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="text-scale" content="scale" />
     <title>{{idpName}} iframe</title>
     <link rel="icon" href="{{idpLogo}}" type="image/png" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="modulepreload" href="/client.js" />
     <meta name="nonce" content="{{nonce}}" />
     <meta name="idp1-origin" content="{{idp1_origin}}" />
     <meta name="idp2-origin" content="{{idp2_origin}}" />
@@ -32,7 +35,7 @@
       <p id="unsupported" class="warning hidden">
         Your browser does not support FedCM.
       </p>
-      <div id="profile" class="center"></div>
+      <div id="profile" class="center hidden"></div>
       <div id="login" class="center">
         <p class="instructions">
           This iframe originates from
@@ -41,9 +44,14 @@
           <a href="{{idp1_origin}}" target="_blank" rel="noopener noreferrer">IdP-1</a>.
           Sign in on IdP-1 first to see the FedCM prompt.
         </p>
+        <div class="actions">
+          <button id="sign-in" type="button" class="btn btn-primary">
+            Sign in with IdP 1
+          </button>
+        </div>
       </div>
     </main>
-    <div id="snackbar" role="status" aria-live="polite"></div>
+    <div id="snackbar" popover="manual" role="status" aria-live="polite" aria-atomic="true"></div>
     <script type="module" nonce="{{cspNonce}}">
       import { _fetch, toast } from "/client.js";
 
@@ -55,6 +63,28 @@
       const profileEl = document.querySelector("#profile");
       const loginEl = document.querySelector("#login");
       const unsupportedEl = document.querySelector("#unsupported");
+      const signInBtn = document.querySelector("#sign-in");
+
+      const isSafePictureUrl = (value) => {
+        if (typeof value !== "string" || !value) {
+          return false;
+        }
+        try {
+          const parsed = new URL(value);
+          if (parsed.protocol === "https:") {
+            return true;
+          }
+          if (
+            parsed.protocol === "http:" &&
+            (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+          ) {
+            return true;
+          }
+          return false;
+        } catch {
+          return false;
+        }
+      };
 
       const renderProfile = (user) => {
         const heading = document.createElement("p");
@@ -78,7 +108,7 @@
           }
           toast("Signed out. Reloading iframe...");
           setTimeout(() => {
-            window.location.href = "/iframe";
+            window.location.href = "/iframe?signed_out=1";
           }, 1500);
         });
 
@@ -95,7 +125,7 @@
             });
             toast("Disconnected. Reloading iframe...");
             setTimeout(() => {
-              window.location.href = "/iframe";
+              window.location.href = "/iframe?signed_out=1";
             }, 1500);
           } catch (err) {
             toast(err.message || "Disconnect failed.");
@@ -105,22 +135,32 @@
         actions.append(signOutBtn, disconnectBtn);
 
         const nodes = [heading];
-        if (user.picture) {
+        if (isSafePictureUrl(user.picture)) {
           const img = document.createElement("img");
           img.src = user.picture;
           img.alt = "Profile photo";
           img.className = "picture";
+          img.width = 64;
+          img.height = 64;
+          img.decoding = "async";
+          img.referrerPolicy = "no-referrer";
           nodes.push(img);
         }
         nodes.push(identity, actions);
         profileEl.replaceChildren(...nodes);
+        profileEl.classList.remove("hidden");
         loginEl.classList.add("hidden");
       };
 
-      const signIn = async () => {
+      const signIn = async (mode = "passive") => {
+        if (!("IdentityCredential" in window)) {
+          unsupportedEl.classList.remove("hidden");
+          return;
+        }
         try {
           const credential = await navigator.credentials.get({
             identity: {
+              mode,
               providers: [
                 {
                   configURL,
@@ -139,8 +179,17 @@
         }
       };
 
+      signInBtn?.addEventListener("click", () => {
+        signIn("active");
+      });
+
+      const signedOut =
+        new URLSearchParams(window.location.search).get("signed_out") === "1";
+
       if ("IdentityCredential" in window) {
-        await signIn();
+        if (!signedOut) {
+          await signIn("passive");
+        }
       } else {
         unsupportedEl.classList.remove("hidden");
       }

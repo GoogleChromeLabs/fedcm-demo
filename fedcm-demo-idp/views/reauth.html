@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 -->
-<h2>Enter a password</h2>
+<h1>Enter a password</h1>
 <form id="form" method="POST" action="/auth/password" class="form-card">
   <div class="field">
     <label for="username">Username</label>
@@ -30,19 +30,33 @@
   </div>
   <div class="field">
     <label for="password">Password</label>
-    <input
-      id="password"
-      type="password"
-      name="password"
-      value="1111"
-      autocomplete="current-password"
-      required
-    />
+    <div class="password-field">
+      <input
+        id="password"
+        type="password"
+        name="password"
+        value="1111"
+        autocomplete="current-password"
+        enterkeyhint="done"
+        aria-describedby="password-hint"
+        required
+      />
+      <button
+        type="button"
+        id="toggle-password"
+        class="btn btn-secondary password-toggle"
+        aria-pressed="false"
+        aria-controls="password"
+        aria-label="Show password"
+      >
+        Show
+      </button>
+    </div>
   </div>
-  <p class="instructions">Enter any password. It will be ignored.</p>
+  <p id="password-hint" class="instructions">Enter any password. It will be ignored.</p>
   <div class="field">
     <label for="status-select">Account status</label>
-    <select name="status" id="status-select" aria-label="Account status">
+    <select name="status" id="status-select">
       {{#each statuses}}
       <option value="{{this.value}}"{{#if this.selected}} selected{{/if}}>{{this.string}}</option>
       {{/each}}
@@ -50,11 +64,25 @@
   </div>
   <div class="actions">
     <button type="submit" class="btn btn-primary">Sign-In</button>
-    <a class="btn btn-text" href="/auth/signout">Sign-in with a different account</a>
+    <a class="btn btn-text" href="/auth/signout?back={{encodedBackURL}}">Sign-in with a different account</a>
   </div>
 </form>
 <script type="module" nonce="{{cspNonce}}">
-  import { _fetch, toast } from "/client.js";
+  import { _fetch, queryBack, toast } from "/client.js";
+
+  const passwordInput = document.querySelector("#password");
+  const togglePasswordBtn = document.querySelector("#toggle-password");
+
+  togglePasswordBtn?.addEventListener("click", () => {
+    const isVisible = passwordInput.type === "text";
+    passwordInput.type = isVisible ? "password" : "text";
+    togglePasswordBtn.setAttribute("aria-pressed", String(!isVisible));
+    togglePasswordBtn.setAttribute(
+      "aria-label",
+      isVisible ? "Show password" : "Hide password"
+    );
+    togglePasswordBtn.textContent = isVisible ? "Show" : "Hide";
+  });
 
   const redirect = () => {
     if (window.IdentityProvider && typeof IdentityProvider.close === "function") {
@@ -65,10 +93,9 @@
       }
     }
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const backParam = urlParams.get("back");
+    const backParam = queryBack();
     const target = new URL("/home", window.location.origin);
-    if (backParam && backParam !== "null" && backParam !== "undefined") {
+    if (backParam) {
       target.searchParams.set("back", backParam);
     }
     window.location.href = target.toString();

@@ -441,7 +441,7 @@ describe('FedCM Demo API & Security Integration Tests', () => {
         `${label} GET /login must render Sign-in form without redirecting when signed in`,
       );
       const loginHtml = await loginRes.text();
-      assert.match(loginHtml, /<h2>Sign-in<\/h2>/);
+      assert.match(loginHtml, /<h1>Sign-in<\/h1>/);
       assert.ok(loginHtml.includes('demo@example.com'));
 
       const reauthRes = await fetch(`${baseUrl}/reauth`, {

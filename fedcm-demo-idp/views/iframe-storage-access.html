@@ -20,9 +20,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="text-scale" content="scale" />
     <title>{{idpName}} Storage Access API iframe</title>
     <link rel="icon" href="{{idpLogo}}" type="image/png" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="modulepreload" href="/client.js" />
     <meta name="idp-origin" content="{{idp_origin}}" />
   </head>
   <body class="iframe-body iframe-rp-body">
@@ -51,7 +54,7 @@
         </button>
       </div>
     </main>
-    <div id="snackbar" role="status" aria-live="polite"></div>
+    <div id="snackbar" popover="manual" role="status" aria-live="polite" aria-atomic="true"></div>
     <script type="module" nonce="{{cspNonce}}">
       import { toast } from "/client.js";
 
