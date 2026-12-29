@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">FedCM RP Demo: Lightweight FedCM (Accounts Push)</h2>
+<h1 class="center">FedCM RP Demo: Lightweight FedCM (Accounts Push)</h1>
 <p id="unsupported" class="warning hidden">
   Your browser does not support FedCM.
 </p>
@@ -25,9 +25,14 @@
     Visit <a href="{{idp_origin}}/home" target="_blank" rel="noopener noreferrer">IdP 1 <code>/home</code></a>, expand <strong>Experimental IdP APIs</strong>, and click <strong>Push Account via Login Status API</strong> to store your account metadata in the browser before clicking the sign-in button below.
   </p>
   <button id="sign-in" type="button" class="btn btn-filled">Sign in with IdP</button>
+  <div class="status-note">
+    <p>
+      <strong>How to verify lightweight mode ran:</strong> Open the DevTools <strong>Network</strong> tab before clicking <strong>Sign in with IdP</strong> and confirm Chrome sends <strong>no</strong> request to <code>/auth/accounts</code> — the account chooser renders directly from pushed local metadata.
+    </p>
+  </div>
 </div>
 
-<div class="accordion">
+<section class="accordion" aria-label="Demo details">
   <details class="accordion-item" open>
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
@@ -50,7 +55,7 @@
       <p class="instructions">
         On the IdP, pass an <code>accounts</code> array to the Login Status API:
       </p>
-      <pre><code>await navigator.login.setStatus("logged-in", {
+      <pre tabindex="0"><code>await navigator.login.setStatus("logged-in", {
   accounts: [{
     id: "idp1-elisa-beckett",
     name: "Elisa Beckett",
@@ -61,7 +66,7 @@
       <p class="instructions">
         On the RP, invoke a standard active-mode FedCM call with the IdP's <code>configURL</code>:
       </p>
-      <pre><code>const credential = await navigator.credentials.get({
+      <pre tabindex="0"><code>const credential = await navigator.credentials.get({
   identity: {
     mode: "active",
     providers: [{
@@ -73,9 +78,9 @@
 });</code></pre>
     </div>
   </details>
-</div>
+</section>
 
-<script type="module">
+<script type="module" nonce="{{cspNonce}}">
   import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
   const configURL = "{{idp_origin}}/fedcm.json";

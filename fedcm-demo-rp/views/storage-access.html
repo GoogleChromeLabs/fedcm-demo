@@ -15,13 +15,13 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">FedCM RP Demo: Storage Access API</h2>
+<h1 class="center">FedCM RP Demo: Storage Access API</h1>
 <p id="unsupported" class="warning hidden">
   Your browser does not support FedCM.
 </p>
 
 <section class="step-section center" aria-labelledby="step-1-heading">
-  <h3 id="step-1-heading">Step 1: Establish the FedCM trust signal</h3>
+  <h2 id="step-1-heading">Step 1: Establish the FedCM trust signal</h2>
   <div id="profile" class="center"></div>
   <div id="login" class="center">
     <p class="instructions">
@@ -38,19 +38,19 @@
 </section>
 
 <section class="step-section center" aria-labelledby="step-2-heading">
-  <h3 id="step-2-heading">Step 2: Request storage access inside the IdP iframe</h3>
+  <h2 id="step-2-heading">Step 2: Request storage access inside the IdP iframe</h2>
   <p class="instructions">
     The iframe below is served from <a href="{{idp_origin}}/iframe-storage-access" target="_blank" rel="noopener noreferrer">IdP 1</a>. After signing in above, click <strong>Call requestStorageAccess()</strong> inside the iframe to see Chrome 131+ automatically grant unpartitioned storage access without a second permission prompt.
   </p>
   <iframe
-    class="idp2-iframe"
+    class="demo-iframe idp2-iframe"
     src="{{idp_origin}}/iframe-storage-access"
     allow="identity-credentials-get"
     title="IdP Storage Access API iframe"
   ></iframe>
 </section>
 
-<div class="accordion">
+<section class="accordion" aria-label="Demo details">
   <details class="accordion-item" open>
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
@@ -73,7 +73,7 @@
       <p class="instructions">
         1. On the RP page, sign in via FedCM and embed the IdP iframe with <code>allow="identity-credentials-get"</code>:
       </p>
-      <pre><code>const credential = await navigator.credentials.get({
+      <pre tabindex="0"><code>const credential = await navigator.credentials.get({
   identity: {
     mode: "active",
     providers: [{
@@ -83,14 +83,14 @@
     }],
   },
 });</code></pre>
-      <pre><code>&lt;iframe
+      <pre tabindex="0"><code>&lt;iframe
   src="{{idp_origin}}/iframe-storage-access"
   allow="identity-credentials-get"
 &gt;&lt;/iframe&gt;</code></pre>
       <p class="instructions">
         2. Inside the embedded IdP iframe, check and request storage access before reading unpartitioned session cookies:
       </p>
-      <pre><code>const hasAccess = await document.hasStorageAccess();
+      <pre tabindex="0"><code>const hasAccess = await document.hasStorageAccess();
 if (!hasAccess) {
   await document.requestStorageAccess();
 }
@@ -100,9 +100,9 @@ const status = await fetch("/auth/status", {
 }).then((res) =&gt; res.json());</code></pre>
     </div>
   </details>
-</div>
+</section>
 
-<script type="module">
+<script type="module" nonce="{{cspNonce}}">
   import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
   const configURL = "{{idp_origin}}/fedcm.json";

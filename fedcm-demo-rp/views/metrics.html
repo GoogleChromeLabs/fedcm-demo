@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">FedCM RP Demo: Metrics Endpoint</h2>
+<h1 class="center">FedCM RP Demo: Metrics Endpoint</h1>
 <p id="unsupported" class="warning hidden">
   Your browser does not support FedCM.
 </p>
@@ -24,10 +24,10 @@
   <p class="instructions">
     If you don't see a sign-in prompt in the top-right corner, sign in on IdP 1 first.
   </p>
-  <a id="idp" class="btn btn-filled" href="{{idp_origin}}">Go to the IdP and Sign in</a>
+  <a id="idp" class="btn btn-filled" href="{{idp_origin}}?back={{client_id}}/metrics">Go to the IdP and Sign in</a>
 </div>
 
-<div class="accordion">
+<section class="accordion" aria-label="Demo details">
   <details class="accordion-item" open>
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
@@ -50,7 +50,7 @@
       <p class="instructions">
         Configure <code>metrics_endpoint</code> in the IdP's FedCM config file and reference that config from <code>navigator.credentials.get()</code>:
       </p>
-      <pre><code>// IdP config (fedcm-response-metric.json)
+      <pre tabindex="0"><code>// IdP config (fedcm-response-metric.json)
 {
   "accounts_endpoint": "/auth/accounts",
   "client_metadata_endpoint": "/auth/metadata",
@@ -59,7 +59,7 @@
   "metrics_endpoint": "/auth/metrics",
   "login_url": "/login"
 }</code></pre>
-      <pre><code>const credential = await navigator.credentials.get({
+      <pre tabindex="0"><code>const credential = await navigator.credentials.get({
   identity: {
     providers: [{
       configURL: "{{idp_origin}}/fedcm-response-metric.json",
@@ -70,9 +70,9 @@
 });</code></pre>
     </div>
   </details>
-</div>
+</section>
 
-<script type="module">
+<script type="module" nonce="{{cspNonce}}">
   import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
   const configURL = "{{idp_origin}}/fedcm-response-metric.json";
@@ -92,6 +92,43 @@
     }
   }
 
+  function formatMetricsDisplay(data) {
+    if (data && data.received === false) {
+      return {
+        note:
+          data.message ||
+          "No metrics report received yet. Chrome posts to /auth/metrics asynchronously after sign-in (requires chrome://flags/#fedcm-metrics-endpoint). Click Refresh metrics to check again.",
+        payload: data,
+      };
+    }
+    if (data && data.received === true) {
+      return {
+        note: data.receivedAt
+          ? `Latest metrics report received by IdP 1 at ${data.receivedAt}.`
+          : "Latest metrics report received by IdP 1.",
+        payload: data.metrics ?? data,
+      };
+    }
+    return {
+      note: data?.error
+        ? ""
+        : "Chrome posts metrics asynchronously after sign-in. Click Refresh metrics if the latest report has not arrived yet.",
+      payload: data,
+    };
+  }
+
+  function renderMetricsStatus(statusEl, noteText) {
+    statusEl.replaceChildren();
+    if (!noteText) {
+      statusEl.classList.add("hidden");
+      return;
+    }
+    const p = document.createElement("p");
+    p.textContent = noteText;
+    statusEl.appendChild(p);
+    statusEl.classList.remove("hidden");
+  }
+
   async function signIn() {
     try {
       loading.start();
@@ -106,10 +143,11 @@
       });
       const user = await postJson("/verify", { token: credential.token });
       const metricsResponse = await fetchLatestMetrics();
+      const display = formatMetricsDisplay(metricsResponse);
 
       renderSignedIn($("#profile"), user, {
         payloadTitle: "Latest report from metrics endpoint:",
-        payloadData: metricsResponse,
+        payloadData: display.payload,
         onSignOut: () => signOutAndRedirect("You are signed out."),
         onDisconnect: async () => {
           try {
@@ -125,9 +163,58 @@
           }
         },
       });
+
+      const profile = $("#profile");
+      const preEl = profile.querySelector("pre");
+      const statusEl = document.createElement("div");
+      statusEl.id = "metrics-status";
+      statusEl.className = "status-note";
+      statusEl.setAttribute("role", "status");
+      statusEl.setAttribute("aria-live", "polite");
+      renderMetricsStatus(statusEl, display.note);
+      if (preEl) {
+        profile.insertBefore(statusEl, preEl);
+      } else {
+        profile.appendChild(statusEl);
+      }
+
+      const actionsRow = $("#profile .button-row");
+      if (actionsRow) {
+        const refreshBtn = document.createElement("button");
+        refreshBtn.id = "refresh-metrics";
+        refreshBtn.type = "button";
+        refreshBtn.className = "btn btn-outlined";
+        refreshBtn.textContent = "Refresh metrics";
+        refreshBtn.addEventListener("click", async () => {
+          refreshBtn.disabled = true;
+          try {
+            const latest = await fetchLatestMetrics();
+            const updated = formatMetricsDisplay(latest);
+            const codeEl = profile.querySelector("pre code");
+            if (codeEl) {
+              codeEl.textContent = JSON.stringify(updated.payload, null, 2);
+            }
+            renderMetricsStatus(statusEl, updated.note);
+            toast(
+              latest?.error
+                ? latest.error
+                : latest?.received === false
+                  ? "No metrics report received yet."
+                  : "Metrics refreshed."
+            );
+          } finally {
+            refreshBtn.disabled = false;
+          }
+        });
+        actionsRow.appendChild(refreshBtn);
+      }
       $("#login").classList.add("hidden");
     } catch (err) {
-      console.error(err);
+      if (err?.name === "NetworkError" || err?.name === "AbortError") {
+        console.info("FedCM passive sign-in did not complete:", err.message);
+      } else {
+        console.error(err);
+      }
       toast(err.message);
     } finally {
       loading.stop();

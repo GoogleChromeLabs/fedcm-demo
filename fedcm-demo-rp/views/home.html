@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">Welcome {{#if name}}{{name}}{{else}}{{username}}{{/if}} to FedCM RP Demo!</h2>
+<h1 class="center">Welcome {{#if name}}{{name}}{{else}}{{username}}{{/if}} to FedCM RP Demo!</h1>
 <div
   id="profile"
   class="center"
@@ -25,7 +25,7 @@
 >
   <p class="signed-in-status">You are signed in!</p>
   {{#if picture}}
-  <img src="{{picture}}" alt="{{#if name}}{{name}} avatar{{else}}User avatar{{/if}}" class="picture" />
+  <img src="{{picture}}" alt="{{#if name}}{{name}} avatar{{else}}User avatar{{/if}}" class="picture" width="64" height="64" decoding="async" referrerpolicy="no-referrer" />
   {{/if}}
   <p class="profile-name">{{#if name}}{{name}} ({{username}}){{else}}{{username}}{{/if}}</p>
   <p class="instructions">Issuer: {{iss}}</p>
@@ -35,7 +35,7 @@
   </div>
 </div>
 
-<script type="module">
+<script type="module" nonce="{{cspNonce}}">
   import { $, toast, signOutAndRedirect } from "/client.js";
 
   const { iss, sub, clientId } = $("#profile").dataset;

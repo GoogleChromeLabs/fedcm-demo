@@ -20,10 +20,13 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="text-scale" content="scale" />
   <title>{{#if title}}{{title}}{{else}}FedCM RP Demo{{/if}}</title>
   <meta name="description" content="{{#if description}}{{description}}{{else}}FedCM Relying Party Demo{{/if}}" />
   <link id="favicon" rel="icon" href="/rp-logo.png" type="image/png" />
   <link rel="stylesheet" href="/style.css" />
+  <link rel="modulepreload" href="/client.js" />
   {{#if nonce}}<meta name="nonce" content="{{nonce}}" />{{/if}}
   {{#if client_id}}<meta name="fedcm_demo_client_id" content="{{client_id}}" />{{/if}}
 </head>
@@ -47,6 +50,6 @@
   <main class="content">
     {{{body}}}
   </main>
-  <div id="snackbar" role="status" aria-live="polite"></div>
+  <div id="snackbar" popover="manual" role="status" aria-live="polite" aria-atomic="true"></div>
 </body>
 </html>

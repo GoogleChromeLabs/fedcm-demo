@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">FedCM RP Demo: Login Hint</h2>
+<h1 class="center">FedCM RP Demo: Login Hint</h1>
 <p id="unsupported" class="warning hidden">
   Your browser does not support FedCM.
 </p>
@@ -25,45 +25,54 @@
     Sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> with <code>multiple-accounts</code> (or <code>demo@example.com</code>), enter a <code>loginHint</code>, and trigger FedCM to filter the account chooser.
   </p>
 
-  <div class="demo-controls">
-    <div>
-      <label for="login-hint-input" class="control-label">
-        Login hint (<code>provider.loginHint</code>)
-      </label>
-      <input
-        type="text"
-        id="login-hint-input"
-        class="input-field"
-        value="agektmr"
-        placeholder="e.g. agektmr, john.doe, demo@example.com"
-      />
-    </div>
-
-    <div class="preset-row" role="group" aria-label="Login hint presets">
-      <button type="button" class="btn btn-outlined btn-sm" data-hint="agektmr">agektmr</button>
-      <button type="button" class="btn btn-outlined btn-sm" data-hint="john.doe">john.doe</button>
-      <button type="button" class="btn btn-outlined btn-sm" data-hint="demo@example.com">demo@example.com</button>
-    </div>
-
-    <fieldset class="option-group">
-      <legend>UI Mode (<code>identity.mode</code>)</legend>
-      <div class="option-list">
-        <label class="option-item">
-          <input type="radio" name="mode" value="active" checked />
-          <span><code>active</code> <span class="option-hint">(modal)</span></span>
+  <form id="login-hint-form" class="center">
+    <div class="demo-controls">
+      <div>
+        <label for="login-hint-input" class="control-label">
+          Login hint (<code>provider.loginHint</code>)
         </label>
-        <label class="option-item">
-          <input type="radio" name="mode" value="passive" />
-          <span><code>passive</code> <span class="option-hint">(widget)</span></span>
-        </label>
+        <input
+          type="text"
+          id="login-hint-input"
+          class="input-field"
+          value="agektmr"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          enterkeyhint="go"
+          placeholder="e.g. agektmr, john.doe, demo@example.com"
+        />
       </div>
-    </fieldset>
-  </div>
 
-  <button id="sign-in" type="button" class="btn btn-filled">Sign in with IdP</button>
+      <div class="preset-row" role="group" aria-label="Login hint presets">
+        <button type="button" class="btn btn-outlined btn-sm" data-hint="agektmr">agektmr</button>
+        <button type="button" class="btn btn-outlined btn-sm" data-hint="john.doe">john.doe</button>
+        <button type="button" class="btn btn-outlined btn-sm" data-hint="demo@example.com">demo@example.com</button>
+      </div>
+
+      <fieldset class="option-group">
+        <legend>UI Mode (<code>identity.mode</code>)</legend>
+        <div class="option-list">
+          <label class="option-item" for="mode-active">
+            <input id="mode-active" type="radio" name="mode" value="active" checked />
+            <span><code>active</code> <span class="option-hint">(modal)</span></span>
+          </label>
+          <label class="option-item" for="mode-passive">
+            <input id="mode-passive" type="radio" name="mode" value="passive" />
+            <span><code>passive</code> <span class="option-hint">(widget)</span></span>
+          </label>
+        </div>
+      </fieldset>
+    </div>
+
+    <button id="sign-in" type="submit" class="btn btn-filled">Sign in with IdP</button>
+  </form>
+  <p class="instructions">
+    When no signed-in account matches <code>loginHint</code>: in <strong>active</strong> mode, Chrome opens the IdP's <code>/login</code> pop-up so you can sign in with a matching account; in <strong>passive</strong> mode, Chrome suppresses the dialog and rejects silently.
+  </p>
 </div>
 
-<div class="accordion">
+<section class="accordion" aria-label="Demo details">
   <details class="accordion-item" open>
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
@@ -86,7 +95,7 @@
       <p class="instructions">
         Include <code>loginHint</code> on the provider entry in <code>navigator.credentials.get()</code>. On the IdP side, each entry returned by the accounts endpoint includes a <code>login_hints</code> array:
       </p>
-      <pre><code>const credential = await navigator.credentials.get({
+      <pre tabindex="0"><code>const credential = await navigator.credentials.get({
   identity: {
     mode: "active",
     providers: [{
@@ -99,9 +108,9 @@
 });</code></pre>
     </div>
   </details>
-</div>
+</section>
 
-<script type="module">
+<script type="module" nonce="{{cspNonce}}">
   import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
   const configURL = "{{idp_origin}}/fedcm.json";
@@ -163,7 +172,8 @@
     }
   }
 
-  $("#sign-in").addEventListener("click", async () => {
+  $("#login-hint-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
     if ("IdentityCredential" in window) {
       await signIn();
     } else {

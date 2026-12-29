@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">FedCM RP Demo: FedCM from Autofill</h2>
+<h1 class="center">FedCM RP Demo: FedCM from Autofill</h1>
 <p id="unsupported" class="warning hidden">
   Your browser does not support FedCM.
 </p>
@@ -25,19 +25,24 @@
     Focus the input field below to see your <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> account in the browser's autofill dropdown.
   </p>
   <form id="autofill-form" class="autofill-form">
-    <label for="username" class="sr-only">Username</label>
+    <label for="username" class="control-label">Username</label>
     <input
       type="text"
       id="username"
       name="username"
       class="input-field"
       autocomplete="username webidentity webauthn"
+      autocorrect="off"
+      autocapitalize="none"
+      spellcheck="false"
+      enterkeyhint="done"
       placeholder="Click here to sign in"
     />
   </form>
+  <div id="status-note" class="status-note hidden" role="status" aria-live="polite"></div>
 </div>
 
-<div class="accordion">
+<section class="accordion" aria-label="Demo details">
   <details class="accordion-item" open>
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
@@ -60,7 +65,7 @@
       <p class="instructions">
         Annotate your input with <code>autocomplete="username webidentity webauthn"</code> and call <code>navigator.credentials.get()</code> with <code>mediation: "conditional"</code>:
       </p>
-      <pre><code>const credential = await navigator.credentials.get({
+      <pre tabindex="0"><code>const credential = await navigator.credentials.get({
   mediation: "conditional",
   identity: {
     providers: [{
@@ -75,14 +80,27 @@
       </p>
     </div>
   </details>
-</div>
+</section>
 
-<script type="module">
+<script type="module" nonce="{{cspNonce}}">
   import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
   const configURL = "{{idp_origin}}/fedcm.json";
   const clientId = "{{client_id}}";
   const nonce = "{{nonce}}";
+
+  function showStatusNote(title, detail) {
+    const statusNote = $("#status-note");
+    statusNote.replaceChildren();
+    const heading = document.createElement("p");
+    const strong = document.createElement("strong");
+    strong.textContent = title;
+    heading.appendChild(strong);
+    const body = document.createElement("p");
+    body.textContent = detail;
+    statusNote.append(heading, body);
+    statusNote.classList.remove("hidden");
+  }
 
   async function triggerAutofill() {
     if (!("IdentityCredential" in window)) {
@@ -124,8 +142,22 @@
       });
       $("#login").classList.add("hidden");
     } catch (err) {
-      console.error(err);
-      toast(err.message);
+      if (err?.name === "NotSupportedError") {
+        console.info("FedCM conditional autofill not enabled:", err.message);
+        showStatusNote(
+          "FedCM Autofill is not enabled in this browser",
+          "Enable chrome://flags/#fedcm-autofill in Chrome 144+, restart the browser, sign in on IdP 1, and reload this page to see your federated account in the username field's autofill dropdown."
+        );
+      } else if (err?.name === "NetworkError" || err?.name === "AbortError") {
+        console.info("FedCM conditional autofill did not complete:", err.message);
+        showStatusNote(
+          "No federated autofill credentials available yet",
+          "Sign in on IdP 1 first (and ensure chrome://flags/#fedcm-autofill is enabled), then reload this page and focus the Username field."
+        );
+      } else {
+        console.error(err);
+        toast(err.message);
+      }
     } finally {
       loading.stop();
     }

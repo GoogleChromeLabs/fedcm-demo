@@ -15,20 +15,20 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">FedCM RP Demo: Cross-Origin Iframe</h2>
+<h1 class="center">FedCM RP Demo: Cross-Origin Iframe</h1>
 <div class="center">
   <p class="instructions">
     The iframe below is served from <a href="{{idp2_origin}}/iframe" target="_blank" rel="noopener noreferrer">IdP 2</a> and invokes FedCM to sign in with <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a>. Sign in on IdP 1 first to see the FedCM dialog triggered from inside the iframe.
   </p>
   <iframe
-    class="idp2-iframe"
+    class="demo-iframe"
     src="{{idp2_origin}}/iframe"
     allow="identity-credentials-get"
     title="Cross-origin IdP iframe"
   ></iframe>
 </div>
 
-<div class="accordion">
+<section class="accordion" aria-label="Demo details">
   <details class="accordion-item" open>
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
@@ -51,10 +51,10 @@
       <p class="instructions">
         Add <code>allow="identity-credentials-get"</code> to the cross-origin <code>&lt;iframe&gt;</code> element:
       </p>
-      <pre><code>&lt;iframe
+      <pre tabindex="0"><code>&lt;iframe
   src="{{idp2_origin}}/iframe"
   allow="identity-credentials-get"
 &gt;&lt;/iframe&gt;</code></pre>
     </div>
   </details>
-</div>
+</section>

@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">FedCM RP Demo: IdP Registration API</h2>
+<h1 class="center">FedCM RP Demo: IdP Registration API</h1>
 <p id="unsupported" class="warning hidden">
   Your browser does not support FedCM.
 </p>
@@ -25,9 +25,10 @@
     Register <a href="{{idp_origin}}/home" target="_blank" rel="noopener noreferrer">IdP 1</a> and/or <a href="{{idp2_origin}}/home" target="_blank" rel="noopener noreferrer">IdP 2</a> and push your account from their <strong>Experimental IdP APIs</strong> section first, then click the button below to sign in without hardcoding either IdP's <code>configURL</code>.
   </p>
   <button id="sign-in" type="button" class="btn btn-filled">Sign in with any registered IdP</button>
+  <div id="status-note" class="status-note hidden" role="status" aria-live="polite"></div>
 </div>
 
-<div class="accordion">
+<section class="accordion" aria-label="Demo details">
   <details class="accordion-item" open>
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
@@ -53,7 +54,7 @@
       <p class="instructions">
         On the IdP, declare <code>federations</code> URLs in <code>/fedcm.json</code>, call <code>IdentityProvider.register()</code>, and push account metadata via <code>navigator.login.setStatus()</code>:
       </p>
-      <pre><code>// IdP /fedcm.json
+      <pre tabindex="0"><code>// IdP /fedcm.json
 {
   "accounts_endpoint": "/auth/accounts",
   "id_assertion_endpoint": "/auth/idtokens",
@@ -61,11 +62,21 @@
 }
 
 // On IdP /home (requires user gesture)
-await IdentityProvider.register("{{idp_origin}}/fedcm.json");</code></pre>
+await IdentityProvider.register("{{idp_origin}}/fedcm.json");
+
+// Push account metadata so registered IdPs can skip /auth/accounts:
+await navigator.login.setStatus("logged-in", {
+  accounts: [{
+    id: "idp1-elisa-beckett",
+    name: "Elisa Beckett",
+    email: "demo@example.com",
+    picture: "https://www.gravatar.com/avatar/...",
+  }],
+});</code></pre>
       <p class="instructions">
-        On the RP, request <code>configURL: "any"</code> with a matching <code>federation</code> URL:
+        On the RP, request <code>configURL: "any"</code> with a matching <code>federation</code> URL, verify with <code>multi_idp: true</code>, and target <code>user.iss</code> on disconnect:
       </p>
-      <pre><code>const credential = await navigator.credentials.get({
+      <pre tabindex="0"><code>const credential = await navigator.credentials.get({
   identity: {
     mode: "active",
     providers: [{
@@ -75,18 +86,45 @@ await IdentityProvider.register("{{idp_origin}}/fedcm.json");</code></pre>
       params: { nonce: "{{nonce}}" },
     }],
   },
+});
+
+const user = await postJson("/verify", {
+  token: credential.token,
+  multi_idp: true,
+});
+
+// Disconnect against whichever registered IdP issued the token:
+await IdentityCredential.disconnect({
+  configURL: `${user.iss}/fedcm.json`,
+  clientId: "{{client_id}}",
+  accountHint: user.sub,
 });</code></pre>
     </div>
   </details>
-</div>
+</section>
 
-<script type="module">
+<script type="module" nonce="{{cspNonce}}">
   import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
   const clientId = "{{client_id}}";
   const nonce = "{{nonce}}";
 
+  const statusNote = $("#status-note");
+
+  function showStatusNote(title, detail) {
+    statusNote.replaceChildren();
+    const heading = document.createElement("p");
+    const strong = document.createElement("strong");
+    strong.textContent = title;
+    heading.appendChild(strong);
+    const body = document.createElement("p");
+    body.textContent = detail;
+    statusNote.append(heading, body);
+    statusNote.classList.remove("hidden");
+  }
+
   async function signIn() {
+    statusNote.classList.add("hidden");
     try {
       loading.start();
       const credential = await navigator.credentials.get({
@@ -124,6 +162,10 @@ await IdentityProvider.register("{{idp_origin}}/fedcm.json");</code></pre>
     } catch (err) {
       console.error(err);
       toast(err.message);
+      showStatusNote(
+        `IdP Registration request did not complete (${err.name || "Error"})`,
+        "Confirm chrome://flags/#fedcm-idp-registration and chrome://flags/#fedcm-lightweight-mode are enabled (plus #fedcm-active-mode-multiple-identity-providers if registering both IdPs), then register IdP 1 or IdP 2 and push your account on its /home page before retrying."
+      );
     } finally {
       loading.stop();
     }
