@@ -30,7 +30,8 @@ function chooseEncoding(acceptEncoding) {
   let gzipQ = 0;
   for (const part of acceptEncoding.split(",")) {
     const [rawName, ...params] = part.trim().toLowerCase().split(";");
-    if (rawName !== "br" && rawName !== "gzip") continue;
+    const name = rawName.trim();
+    if (name !== "br" && name !== "gzip") continue;
     let q = 1;
     for (const p of params) {
       const [k, v] = p.trim().split("=");
@@ -39,8 +40,8 @@ function chooseEncoding(acceptEncoding) {
         q = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
       }
     }
-    if (rawName === "br" && q > brQ) brQ = q;
-    if (rawName === "gzip" && q > gzipQ) gzipQ = q;
+    if (name === "br" && q > brQ) brQ = q;
+    if (name === "gzip" && q > gzipQ) gzipQ = q;
   }
   if (brQ === 0 && gzipQ === 0) return null;
   return brQ >= gzipQ ? "br" : "gzip";
@@ -182,6 +183,7 @@ function createCompression({ minSize = DEFAULT_MIN_SIZE } = {}) {
         }
         res.setHeader("Content-Encoding", chosen);
         res.setHeader("Content-Length", compressed.length);
+        res.removeHeader("Accept-Ranges");
         const etag = res.getHeader("ETag");
         if (typeof etag === "string" && !etag.startsWith("W/")) {
           res.setHeader("ETag", `W/${etag}`);

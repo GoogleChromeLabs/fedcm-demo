@@ -213,7 +213,8 @@ function createApp(options = {}) {
       forwardedProto &&
       forwardedProto.split(",")[0].trim().toLowerCase() === "http"
     ) {
-      return res.redirect(301, `${rpUrl}${req.originalUrl}`);
+      const targetPath = req.originalUrl.startsWith("/") ? req.originalUrl : "/";
+      return res.redirect(301, `${rpUrl}${targetPath}`);
     }
     return next();
   });
@@ -222,12 +223,15 @@ function createApp(options = {}) {
   app.use(express.json({ limit: "64kb" }));
   app.use(
     express.static(path.join(__dirname, "public"), {
-      setHeaders: (res) => {
+      setHeaders: (res, filePath) => {
         res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
         res.setHeader(
           "Cache-Control",
           "public, max-age=3600, stale-while-revalidate=86400"
         );
+        if (/\.(?:css|html|js|json|svg)$/i.test(filePath)) {
+          res.vary("Accept-Encoding");
+        }
       },
     })
   );

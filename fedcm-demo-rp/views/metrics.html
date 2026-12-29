@@ -196,9 +196,11 @@
             }
             renderMetricsStatus(statusEl, updated.note);
             toast(
-              latest?.received === false
-                ? "No metrics report received yet."
-                : "Metrics refreshed."
+              latest?.error
+                ? latest.error
+                : latest?.received === false
+                  ? "No metrics report received yet."
+                  : "Metrics refreshed."
             );
           } finally {
             refreshBtn.disabled = false;

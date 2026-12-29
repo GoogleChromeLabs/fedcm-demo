@@ -776,6 +776,17 @@ pre {
   }
 }
 
+@supports not selector(:popover-open) {
+  #snackbar {
+    visibility: hidden;
+    z-index: 2000;
+  }
+
+  #snackbar.show {
+    visibility: visible;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #snackbar,
   .btn,
