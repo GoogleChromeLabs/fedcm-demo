@@ -8,11 +8,11 @@
   },
   "scripts": {
     "setup": "npm --prefix ./fedcm-demo-rp ci --ignore-scripts && npm --prefix ./fedcm-demo-idp ci --ignore-scripts",
-    "start": "concurrently --kill-others-on-fail --names \"RP,IDP1,IDP2,CADDY\" -c \"auto\" \"npm:start:rp\" \"npm:start:idp1\" \"npm:start:idp2\" \"npm:caddy:wait-and-run\"",
+    "start": "concurrently -k --names \"RP,IDP1,IDP2,CADDY\" -c \"auto\" \"npm:start:rp\" \"npm:start:idp1\" \"npm:start:idp2\" \"npm:caddy:wait-and-run\"",
     "start:rp": "node --env-file-if-exists=.env ./fedcm-demo-rp/server.js",
     "start:idp1": "IDP_ROLE=idp1 node --env-file-if-exists=.env ./fedcm-demo-idp/server.js",
     "start:idp2": "IDP_ROLE=idp2 node --env-file-if-exists=.env ./fedcm-demo-idp/server.js",
-    "caddy:wait-and-run": "wait-on tcp:8080 tcp:8081 tcp:8082 && npm run caddy:run",
+    "caddy:wait-and-run": "bash ./mock-cross-site-env.sh",
     "caddy:run": "bash ./mock-cross-site-env.sh",
     "lint": "eslint .",
     "lint:headers": "git ls-files -z | xargs -0 node lint-scripts/check-headers.js",

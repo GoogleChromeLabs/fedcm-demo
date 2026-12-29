@@ -8,4 +8,3 @@ dist
 .git
 Dockerfile
 .dockerignore
-

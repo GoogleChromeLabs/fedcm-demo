@@ -58,7 +58,7 @@ No build step is needed. Run `npm run check` from the repository root to execute
 
 ## Health Checks
 
-Both roles expose `GET /health` and `GET /healthz`, returning `200 {"status":"ok","role":"idp1"|"idp2"}`. On Cloud Run, Google Front End (GFE) reserves `/healthz` on external requests (returning `404`), so use `/health` for external probes and container `HEALTHCHECK`s.
+Both roles expose `GET /healthz`, returning `200 {"status":"ok","role":"idp1"|"idp2"}` for local checks and container loopback `HEALTHCHECK`s. On Cloud Run, Google Front End (GFE) reserves `/healthz` on external requests (returning `404`), so probe `/.well-known/web-identity` or `/.well-known/jwks.json` externally.
 
 ## Seeded Demo Accounts
 

@@ -79,7 +79,7 @@ Live hosted instances are available at:
 - [https://fedcm-demo-idp.dev](https://fedcm-demo-idp.dev) — Identity Provider 1 (IdP 1)
 - [https://fedcm-demo-idp-2.dev](https://fedcm-demo-idp-2.dev) — Identity Provider 2 (IdP 2)
 
-Both services expose `GET /health` and `GET /healthz` (`200 {"status":"ok"}`, with IdP also returning `role`). On Cloud Run, Google Front End (GFE) reserves `/healthz` on external requests (returning `404`), so use `/health` for external health probes and container `HEALTHCHECK`s.
+Both services expose `GET /healthz` (`200 {"status":"ok"}`, with IdP also returning `role`) for local checks and container loopback `HEALTHCHECK`s. On Cloud Run, Google Front End (GFE) reserves `/healthz` on external requests (returning `404`), so probe `/` or `/.well-known/web-identity` externally.
 
 ## Setup, Linting, and Testing
 

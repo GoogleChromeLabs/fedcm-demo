@@ -45,7 +45,7 @@ cloudbuild.yaml      # Builds 2 images (RP + IdP) and deploys 3 Cloud Run servic
 
 - **Dual-role IdP (`IDP_ROLE=idp1|idp2`)**: A single codebase and Docker image runs as both **IdP 1** (`IDP_ROLE=idp1`, port `8081`, purple theme, `/iframe` renders the personalized `getUserInfo()` button) and **IdP 2** (`IDP_ROLE=idp2`, port `8082`, amber theme, `/iframe` renders the embedded cross-origin iframe RP and mounts `POST /verify` against IdP 1's JWKS).
 - **Never recreate `fedcm-demo-idp-2/`**: All IdP changes belong in `fedcm-demo-idp/` parameterized by `IDP_ROLE`. `cloudbuild.yaml` builds two container images (`fedcm-demo-rp` and `fedcm-demo-idp`) and deploys three Cloud Run services (`fedcm-demo-idp-2` appends `IDP_ROLE: "idp2"`).
-- **Read-only container root**: Both Dockerfiles run as unprivileged `USER node` with root-owned `/app`. `fedcm-demo-idp/.data/db.json` is read-only seed data loaded into bounded in-memory stores at startup (`demo@example.com`, `hhjs@example.com`, `multiple-accounts`, `demo@allowed-domain.example`); never write runtime state to disk.
+- **Read-only container root**: Both Dockerfiles run as unprivileged `USER node` with root-owned `/app`. `fedcm-demo-idp/.data/db.json` is read-only seed data loaded into bounded in-memory stores at startup (`demo@example.com`, `hhjs@example.com` on IdP 1, `agektmr`, `john.doe`, and `demo@allowed-domain.example`; signing in with the special username `multiple-accounts` dynamically creates a demo account that returns 3 accounts); never write runtime state to disk.
 
 ## 3. FedCM Protocol & Security Invariants
 
@@ -79,7 +79,7 @@ cloudbuild.yaml      # Builds 2 images (RP + IdP) and deploys 3 Cloud Run servic
   npm start
   ```
 - **Ports, env, & proxy**: Both servers fail fast if `RP_URL`, `IDP1_URL`, or `IDP2_URL` are missing. Local ports default to RP (`127.0.0.1:8080`), IdP 1 (`127.0.0.1:8081`), and IdP 2 (`127.0.0.1:8082`), parameterized via `RP_PORT`, `IDP1_PORT`, and `IDP2_PORT` in `Caddyfile` behind `https://fedcm-demo-{rp,idp,idp-2}.localhost:8443`. Keep loopback `IDP1_JWKS_URL` and `IDP2_JWKS_URL` in `.env` so Node `jose` avoids self-signed TLS and `*.localhost` resolution issues.
-- **Health endpoints**: Both RP and IdP expose `/health` and `/healthz`. On Cloud Run, Google Front End (GFE) reserves `/healthz` externally (`404`), so use `/health` for external probes and container `HEALTHCHECK`s.
+- **Health endpoints**: Both RP and IdP expose `GET /healthz` for local checks and container loopback `HEALTHCHECK`s. On Cloud Run, Google Front End (GFE) reserves `/healthz` on external requests (`404`), so probe `/` or `/.well-known/web-identity` externally.
 - **Mandatory checks before committing or opening a PR**:
   ```bash
   npm run check          # Runs lint:headers, lint:files, lint, and test:api

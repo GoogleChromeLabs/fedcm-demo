@@ -80,8 +80,7 @@ When running the full multi-origin demo locally behind the monorepo's Caddy prox
 | `/lightweight` | Lightweight FedCM (Accounts Push via `navigator.login.setStatus()`) |
 | `/menu` | Categorized index of all demos and IdP links |
 | `/home` | Authenticated RP home page (requires session) |
-| `/health` | Health check endpoint (`200 {"status":"ok"}`); preferred for external probes and container `HEALTHCHECK`s |
-| `/healthz` | Legacy/local health check alias (`200 {"status":"ok"}`); note Cloud Run's Google Front End (GFE) reserves `/healthz` externally (`404`) |
+| `/healthz` | Health check endpoint (`200 {"status":"ok"}`) for local and container loopback `HEALTHCHECK`s; note Cloud Run's Google Front End (GFE) reserves `/healthz` externally (`404`), so probe `/` externally |
 
 ## Security Notes
 
