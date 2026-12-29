@@ -16,17 +16,29 @@
 
 // **This is not an officially supported Google product**
 
-const fs = require('fs');
-const path = require('path');
+const fs = require("fs");
+const path = require("path");
 
 // --- Configuration ---
 const DEMO_IDENTIFIER_FILES = [
-  'package.json', 'Dockerfile', 'requirements.txt',
-  'pyproject.toml', 'go.mod', 'Cargo.toml',
+  "package.json",
+  "Dockerfile",
+  "requirements.txt",
+  "pyproject.toml",
+  "go.mod",
+  "Cargo.toml",
 ];
 const IGNORE_DIRS = new Set([
-  'node_modules', '.git', '.github', '.data', 'dist', 'build',
-  '.vscode', 'lint-scripts', 'playwright-report', 'test-results',
+  "node_modules",
+  ".git",
+  ".github",
+  ".data",
+  "dist",
+  "build",
+  ".vscode",
+  "lint-scripts",
+  "playwright-report",
+  "test-results",
 ]);
 
 // --- End Configuration ---
@@ -60,26 +72,28 @@ function findDemoDirs(currentPath) {
 
 let hasFailed = false;
 
-console.log('ℹ️  Scanning for demo directories...');
-const demoDirs = findDemoDirs('.');
+console.log("ℹ️  Scanning for demo directories...");
+const demoDirs = findDemoDirs(".");
 
 if (demoDirs.length === 0) {
-  console.log('✅ No demo directories found to check. Skipping.');
+  console.log("✅ No demo directories found to check. Skipping.");
 } else {
-  console.log(`✅ Found ${demoDirs.length} demo(s). Checking for required files in:`);
+  console.log(
+    `✅ Found ${demoDirs.length} demo(s). Checking for required files in:`,
+  );
   demoDirs.forEach((dir) => console.log(`   - ${dir}`));
 
-  const hasRootLicense = fs.existsSync('LICENSE');
+  const hasRootLicense = fs.existsSync("LICENSE");
 
   demoDirs.forEach((dir) => {
     const missingFiles = [];
-    const readmePath = path.join(dir, 'README.md');
-    const licensePath = path.join(dir, 'LICENSE');
+    const readmePath = path.join(dir, "README.md");
+    const licensePath = path.join(dir, "LICENSE");
 
     if (!fs.existsSync(readmePath)) {
       missingFiles.push(`  - Expected file at: ${readmePath}`);
     }
-    if (!fs.existsSync(licensePath) && !(dir !== '.' && hasRootLicense)) {
+    if (!fs.existsSync(licensePath) && !(dir !== "." && hasRootLicense)) {
       missingFiles.push(`  - Expected file at: ${licensePath}`);
     }
 
@@ -89,7 +103,7 @@ if (demoDirs.length === 0) {
 ❌ Missing Required Files
 Demo Root: '${dir}'
 Problem:   This demo directory is missing required documentation files.
-${missingFiles.join('\n')}
+${missingFiles.join("\n")}
 
 Action:    Please create these files within the '${dir}' directory.
 -----------------------------------------------------------------------`);

@@ -19,10 +19,11 @@
 
 :root {
   color-scheme: light dark;
+
   --primary-color: #6200ee;
-  --on-primary-color: #ffffff;
+  --on-primary-color: #fff;
   --focus-ring: light-dark(#6200ee, #bb86fc);
-  --surface-color: light-dark(#ffffff, #1e1e1e);
+  --surface-color: light-dark(#fff, #1e1e1e);
   --surface-subtle: light-dark(#f1f3f4, #2d2e30);
   --surface-hover: light-dark(#f8f9fa, #35363a);
   --background-color: light-dark(#fafafa, #121212);
@@ -37,13 +38,13 @@
   --note-bg: light-dark(#fef7e0, #332c18);
   --note-border: light-dark(#f9ab00, #fdd663);
   --snackbar-bg: light-dark(#323232, #e8eaed);
-  --snackbar-fg: light-dark(#ffffff, #1f1f1f);
+  --snackbar-fg: light-dark(#fff, #1f1f1f);
   --radius: 8px;
 }
 
 [data-role="idp2"] {
   --primary-color: #edba00;
-  --on-primary-color: #000000;
+  --on-primary-color: #000;
   --focus-ring: light-dark(#1f1f1f, #ffd54f);
 }
 
@@ -60,7 +61,12 @@
 body {
   margin: 0;
   padding: 80px 0 32px;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
     sans-serif;
   line-height: 1.5;
   color: var(--text-color);
@@ -77,7 +83,14 @@ body.iframe-rp-body {
   padding: 16px;
 }
 
-a:not(.btn):not(.icon-btn) {
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+a:not(.btn, .icon-btn) {
   color: var(--link-color);
 }
 
@@ -99,7 +112,7 @@ header.top-app-bar {
   padding: 8px 20px;
   background-color: var(--primary-color);
   color: var(--on-primary-color);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 18%);
   position: fixed;
   top: 0;
   left: 0;
@@ -137,20 +150,11 @@ header.top-app-bar .title {
 }
 
 .icon-btn:hover {
-  background-color: rgba(128, 128, 128, 0.2);
+  background-color: rgb(128 128 128 / 20%);
 }
 
 .icon-btn:focus-visible {
   outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-
-.btn:focus-visible,
-input:focus-visible,
-select:focus-visible,
-a:focus-visible,
-.signin-button:focus-visible {
-  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -212,7 +216,7 @@ main.content {
   margin: 0;
   min-block-size: 3em;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .status-ok {
@@ -287,22 +291,6 @@ h1 {
   border-radius: 6px;
 }
 
-.field input:user-invalid,
-.field select:user-invalid {
-  border-color: var(--danger-color);
-}
-
-.field input[readonly] {
-  background: var(--surface-subtle);
-  color: var(--muted-text-color);
-}
-
-.field input:disabled {
-  background: var(--surface-subtle);
-  color: var(--muted-text-color);
-  cursor: not-allowed;
-}
-
 .password-field {
   display: flex;
   gap: 8px;
@@ -318,6 +306,22 @@ h1 {
 .password-toggle {
   flex: 0 0 auto;
   padding: 8px 14px;
+}
+
+.field input:user-invalid,
+.field select:user-invalid {
+  border-color: var(--danger-color);
+}
+
+.field input[readonly] {
+  background: var(--surface-subtle);
+  color: var(--muted-text-color);
+}
+
+.field input:disabled {
+  background: var(--surface-subtle);
+  color: var(--muted-text-color);
+  cursor: not-allowed;
 }
 
 .instructions {
@@ -391,7 +395,9 @@ h1 {
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
-  transition: opacity 0.15s ease, background-color 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .btn:hover {
@@ -401,6 +407,11 @@ h1 {
 .btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .btn-primary {
@@ -438,6 +449,11 @@ h1 {
 
 .signin-button:hover {
   background: var(--surface-hover);
+}
+
+.signin-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .signin-button .avatar {
@@ -486,7 +502,7 @@ h1 {
   bottom: 24px;
   transform: translateX(-50%);
   font-size: 0.9rem;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 25%);
 }
 
 @supports not selector(:popover-open) {
@@ -503,7 +519,9 @@ h1 {
 @media (prefers-reduced-motion: no-preference) {
   #snackbar {
     opacity: 0;
-    transition: opacity 0.2s ease, overlay 0.2s ease allow-discrete,
+    transition:
+      opacity 0.2s ease,
+      overlay 0.2s ease allow-discrete,
       display 0.2s ease allow-discrete;
   }
 

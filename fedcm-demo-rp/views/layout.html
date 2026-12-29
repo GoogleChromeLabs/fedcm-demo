@@ -26,9 +26,9 @@
   <meta name="description" content="{{#if description}}{{description}}{{else}}FedCM Relying Party Demo{{/if}}" />
   <link id="favicon" rel="icon" href="/rp-logo.png" type="image/png" />
   <link rel="stylesheet" href="/style.css" />
-  <link rel="modulepreload" href="/client.js" />
-  {{#if nonce}}<meta name="nonce" content="{{nonce}}" />{{/if}}
-  {{#if client_id}}<meta name="fedcm_demo_client_id" content="{{client_id}}" />{{/if}}
+  <link rel="modulepreload" href="/client.js" />{{#if nonce}}
+  <meta name="nonce" content="{{nonce}}" />{{/if}}{{#if client_id}}
+  <meta name="fedcm_demo_client_id" content="{{client_id}}" />{{/if}}
 </head>
 <body>
   <header class="top-app-bar">

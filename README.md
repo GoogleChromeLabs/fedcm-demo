@@ -1,7 +1,7 @@
-*This is not an officially supported Google product. This project is not
+_This is not an officially supported Google product. This project is not
 eligible for the [Google Open Source Software Vulnerability Rewards
 Program](https://bughunters.google.com/open-source-security). This project is intended for demonstration purposes only. It is not
-intended for use in a production environment.*
+intended for use in a production environment._
 
 # Federated Credential Management (FedCM) Demos
 
@@ -83,49 +83,48 @@ Both services expose `GET /healthz` (`200 {"status":"ok"}`, with IdP also return
 
 ## Setup, Linting, and Testing
 
-| Command | Description |
-| :--- | :--- |
-| `npm run setup` | Install `fedcm-demo-rp` and `fedcm-demo-idp` dependencies with `npm ci --ignore-scripts`. |
-| `npm run check` | Run all non-browser quality gates (`lint:headers`, `lint:files`, `lint`, and `test:api`). |
-| `npm run lint` | Run ESLint across `fedcm-demo-rp`, `fedcm-demo-idp`, `lint-scripts`, and `tests`. |
-| `npm run lint:headers` | Verify Apache 2.0 license and disclaimer headers on tracked files. |
-| `npm run lint:files` | Verify required documentation files (`README.md`, `LICENSE`) across root and services. |
-| `npm run test:api` | Run fast `node:test` API and security integration tests against ephemeral local RP, IdP 1, and IdP 2 instances (no Caddy or browser needed). |
-| `npm run test:e2e` | Run the Playwright Chromium FedCM end-to-end test suite against the local HTTPS environment. |
+| Command                | Description                                                                                                                                  |
+| :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run setup`        | Install `fedcm-demo-rp` and `fedcm-demo-idp` dependencies with `npm ci --ignore-scripts`.                                                    |
+| `npm run check`        | Run all non-browser quality gates (`lint:headers`, `lint:files`, `lint`, and `test:api`).                                                    |
+| `npm run lint`         | Run ESLint across `fedcm-demo-rp`, `fedcm-demo-idp`, `lint-scripts`, and `tests`.                                                            |
+| `npm run lint:headers` | Verify Apache 2.0 license and disclaimer headers on tracked files.                                                                           |
+| `npm run lint:files`   | Verify required documentation files (`README.md`, `LICENSE`) across root and services.                                                       |
+| `npm run test:api`     | Run fast `node:test` API and security integration tests against ephemeral local RP, IdP 1, and IdP 2 instances (no Caddy or browser needed). |
+| `npm run test:e2e`     | Run the Playwright Chromium FedCM end-to-end test suite against the local HTTPS environment.                                                 |
 
 ## FedCM Feature Demos
 
 All demo routes are also linked from the RP menu at [`/menu`](https://fedcm-demo-rp.localhost:8443/menu).
 
-| Feature | Demo Route | Documentation |
-| :--- | :--- | :--- |
-| **Passive Mode** | [`https://fedcm-demo-rp.localhost:8443/`](https://fedcm-demo-rp.localhost:8443/) | [FedCM UI Modes (Passive)](https://developer.chrome.com/docs/identity/fedcm/overview#fedcm_ui_modes) |
-| **Active Mode** | [`https://fedcm-demo-rp.localhost:8443/active-mode`](https://fedcm-demo-rp.localhost:8443/active-mode) | [FedCM UI Modes (Active)](https://developer.chrome.com/docs/identity/fedcm/overview#fedcm_ui_modes) |
-| **Auto-Reauthentication & Mediation Modes** | [`https://fedcm-demo-rp.localhost:8443/auto-reauthn`](https://fedcm-demo-rp.localhost:8443/auto-reauthn) | [FedCM Auto-reauthentication](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#auto-reauthn) |
-| **Multiple Identity Providers (Passive)** | [`https://fedcm-demo-rp.localhost:8443/multi-idp`](https://fedcm-demo-rp.localhost:8443/multi-idp) | [Multiple IdPs](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider) |
-| **Multiple Identity Providers (Active)** | [`https://fedcm-demo-rp.localhost:8443/multi-idp-active`](https://fedcm-demo-rp.localhost:8443/multi-idp-active) | [Multiple IdPs](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider) |
-| **Login Hint** | [`https://fedcm-demo-rp.localhost:8443/login-hint`](https://fedcm-demo-rp.localhost:8443/login-hint) | [Using `loginHint`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#login-hint) |
-| **Domain Hint (Active)** | [`https://fedcm-demo-rp.localhost:8443/domain-hint`](https://fedcm-demo-rp.localhost:8443/domain-hint) | [Using `domainHint` / `domain_hints`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#domain-hint) |
-| **Domain Hint (Passive)** | [`https://fedcm-demo-rp.localhost:8443/domain-hint-passive`](https://fedcm-demo-rp.localhost:8443/domain-hint-passive) | [Using `domainHint` / `domain_hints`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#domain-hint) |
-| **Custom Account Labels** | [`https://fedcm-demo-rp.localhost:8443/account-labels`](https://fedcm-demo-rp.localhost:8443/account-labels) | [Custom Account Labels &amp; Multiple Config URLs](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider) |
-| **RP Context Strings** | [`https://fedcm-demo-rp.localhost:8443/context`](https://fedcm-demo-rp.localhost:8443/context) | [RP Context Strings](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#context) |
-| **Alternative Fields (Fields API)** | [`https://fedcm-demo-rp.localhost:8443/alternative-fields`](https://fedcm-demo-rp.localhost:8443/alternative-fields) | [Alternative Fields](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#fields) |
-| **Authorization (Continuation API)** | [`https://fedcm-demo-rp.localhost:8443/authorization`](https://fedcm-demo-rp.localhost:8443/authorization) | [Continuation API](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider#continuation-api) |
-| **FedCM in Cross-Origin iframe** | [`https://fedcm-demo-rp.localhost:8443/iframe`](https://fedcm-demo-rp.localhost:8443/iframe) | [Call FedCM from a cross-origin iframe](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#call_fedcm_from_within_a_cross-origin_iframe) |
-| **Storage Access API** | [`https://fedcm-demo-rp.localhost:8443/storage-access`](https://fedcm-demo-rp.localhost:8443/storage-access) | [FedCM + Storage Access API](https://developer.chrome.com/blog/fedcm-chrome-131-updates) |
-| **Personalized Sign-in Button** | [`https://fedcm-demo-rp.localhost:8443/button`](https://fedcm-demo-rp.localhost:8443/button) | [`IdentityProvider.getUserInfo()`](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider#getuserinfo) |
-| **JSON Response in ID Assertion** | [`https://fedcm-demo-rp.localhost:8443/json-response`](https://fedcm-demo-rp.localhost:8443/json-response) | [ID assertion endpoint](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider#id-assertion-endpoint) |
-| **FedCM from Autofill** | [`https://fedcm-demo-rp.localhost:8443/fedcm-from-autofill`](https://fedcm-demo-rp.localhost:8443/fedcm-from-autofill) | [Conditional Mediation Explainer](https://github.com/w3c-fedid/FedCM/issues/694) |
-| **FedCM Metrics Endpoint** | [`https://fedcm-demo-rp.localhost:8443/metrics`](https://fedcm-demo-rp.localhost:8443/metrics) | [FedCM Developer Guide](https://developer.chrome.com/docs/identity/fedcm/overview) |
-| **Error API** | [`https://fedcm-demo-rp.localhost:8443/error-api`](https://fedcm-demo-rp.localhost:8443/error-api) | [Return an error response](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider#error-response) |
-| **IdP Links** | [`https://fedcm-demo-rp.localhost:8443/idp-links`](https://fedcm-demo-rp.localhost:8443/idp-links) | [FedCM Spec & Proposals (`#fedcm-idp-links`)](https://github.com/w3c-fedid/FedCM) |
-| **IdP Registration API** | [`https://fedcm-demo-rp.localhost:8443/idp-registration`](https://fedcm-demo-rp.localhost:8443/idp-registration) | [FedCM Spec & Proposals (`#fedcm-idp-registration`)](https://github.com/w3c-fedid/FedCM) |
-| **Lightweight FedCM (Accounts Push)** | [`https://fedcm-demo-rp.localhost:8443/lightweight`](https://fedcm-demo-rp.localhost:8443/lightweight) | [FedCM Spec & Proposals (`#fedcm-lightweight-mode`)](https://github.com/w3c-fedid/FedCM) |
-| **Demo Menu** | [`https://fedcm-demo-rp.localhost:8443/menu`](https://fedcm-demo-rp.localhost:8443/menu) | — |
+| Feature                                     | Demo Route                                                                                                             | Documentation                                                                                                                                                  |
+| :------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Passive Mode**                            | [`https://fedcm-demo-rp.localhost:8443/`](https://fedcm-demo-rp.localhost:8443/)                                       | [FedCM UI Modes (Passive)](https://developer.chrome.com/docs/identity/fedcm/overview#fedcm_ui_modes)                                                           |
+| **Active Mode**                             | [`https://fedcm-demo-rp.localhost:8443/active-mode`](https://fedcm-demo-rp.localhost:8443/active-mode)                 | [FedCM UI Modes (Active)](https://developer.chrome.com/docs/identity/fedcm/overview#fedcm_ui_modes)                                                            |
+| **Auto-Reauthentication & Mediation Modes** | [`https://fedcm-demo-rp.localhost:8443/auto-reauthn`](https://fedcm-demo-rp.localhost:8443/auto-reauthn)               | [FedCM Auto-reauthentication](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#auto-reauthn)                                           |
+| **Multiple Identity Providers (Passive)**   | [`https://fedcm-demo-rp.localhost:8443/multi-idp`](https://fedcm-demo-rp.localhost:8443/multi-idp)                     | [Multiple IdPs](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider)                                                                  |
+| **Multiple Identity Providers (Active)**    | [`https://fedcm-demo-rp.localhost:8443/multi-idp-active`](https://fedcm-demo-rp.localhost:8443/multi-idp-active)       | [Multiple IdPs](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider)                                                                  |
+| **Login Hint**                              | [`https://fedcm-demo-rp.localhost:8443/login-hint`](https://fedcm-demo-rp.localhost:8443/login-hint)                   | [Using `loginHint`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#login-hint)                                                       |
+| **Domain Hint (Active)**                    | [`https://fedcm-demo-rp.localhost:8443/domain-hint`](https://fedcm-demo-rp.localhost:8443/domain-hint)                 | [Using `domainHint` / `domain_hints`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#domain-hint)                                    |
+| **Domain Hint (Passive)**                   | [`https://fedcm-demo-rp.localhost:8443/domain-hint-passive`](https://fedcm-demo-rp.localhost:8443/domain-hint-passive) | [Using `domainHint` / `domain_hints`](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#domain-hint)                                    |
+| **Custom Account Labels**                   | [`https://fedcm-demo-rp.localhost:8443/account-labels`](https://fedcm-demo-rp.localhost:8443/account-labels)           | [Custom Account Labels &amp; Multiple Config URLs](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider)                               |
+| **RP Context Strings**                      | [`https://fedcm-demo-rp.localhost:8443/context`](https://fedcm-demo-rp.localhost:8443/context)                         | [RP Context Strings](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#context)                                                         |
+| **Alternative Fields (Fields API)**         | [`https://fedcm-demo-rp.localhost:8443/alternative-fields`](https://fedcm-demo-rp.localhost:8443/alternative-fields)   | [Alternative Fields](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#fields)                                                          |
+| **Authorization (Continuation API)**        | [`https://fedcm-demo-rp.localhost:8443/authorization`](https://fedcm-demo-rp.localhost:8443/authorization)             | [Continuation API](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider#continuation-api)                                              |
+| **FedCM in Cross-Origin iframe**            | [`https://fedcm-demo-rp.localhost:8443/iframe`](https://fedcm-demo-rp.localhost:8443/iframe)                           | [Call FedCM from a cross-origin iframe](https://developer.chrome.com/docs/identity/fedcm/implement/relying-party#call_fedcm_from_within_a_cross-origin_iframe) |
+| **Storage Access API**                      | [`https://fedcm-demo-rp.localhost:8443/storage-access`](https://fedcm-demo-rp.localhost:8443/storage-access)           | [FedCM + Storage Access API](https://developer.chrome.com/blog/fedcm-chrome-131-updates)                                                                       |
+| **Personalized Sign-in Button**             | [`https://fedcm-demo-rp.localhost:8443/button`](https://fedcm-demo-rp.localhost:8443/button)                           | [`IdentityProvider.getUserInfo()`](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider#getuserinfo)                                   |
+| **JSON Response in ID Assertion**           | [`https://fedcm-demo-rp.localhost:8443/json-response`](https://fedcm-demo-rp.localhost:8443/json-response)             | [ID assertion endpoint](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider#id-assertion-endpoint)                                    |
+| **FedCM from Autofill**                     | [`https://fedcm-demo-rp.localhost:8443/fedcm-from-autofill`](https://fedcm-demo-rp.localhost:8443/fedcm-from-autofill) | [Conditional Mediation Explainer](https://github.com/w3c-fedid/FedCM/issues/694)                                                                               |
+| **FedCM Metrics Endpoint**                  | [`https://fedcm-demo-rp.localhost:8443/metrics`](https://fedcm-demo-rp.localhost:8443/metrics)                         | [FedCM Developer Guide](https://developer.chrome.com/docs/identity/fedcm/overview)                                                                             |
+| **Error API**                               | [`https://fedcm-demo-rp.localhost:8443/error-api`](https://fedcm-demo-rp.localhost:8443/error-api)                     | [Return an error response](https://developer.chrome.com/docs/identity/fedcm/implement/identity-provider#error-response)                                        |
+| **IdP Links**                               | [`https://fedcm-demo-rp.localhost:8443/idp-links`](https://fedcm-demo-rp.localhost:8443/idp-links)                     | [FedCM Spec & Proposals (`#fedcm-idp-links`)](https://github.com/w3c-fedid/FedCM)                                                                              |
+| **IdP Registration API**                    | [`https://fedcm-demo-rp.localhost:8443/idp-registration`](https://fedcm-demo-rp.localhost:8443/idp-registration)       | [FedCM Spec & Proposals (`#fedcm-idp-registration`)](https://github.com/w3c-fedid/FedCM)                                                                       |
+| **Lightweight FedCM (Accounts Push)**       | [`https://fedcm-demo-rp.localhost:8443/lightweight`](https://fedcm-demo-rp.localhost:8443/lightweight)                 | [FedCM Spec & Proposals (`#fedcm-lightweight-mode`)](https://github.com/w3c-fedid/FedCM)                                                                       |
+| **Demo Menu**                               | [`https://fedcm-demo-rp.localhost:8443/menu`](https://fedcm-demo-rp.localhost:8443/menu)                               | —                                                                                                                                                              |
 
 ## Contributing & Security
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) for contribution workflow, architectural invariants, and verification gates.
 - Participation is governed by our [Code of Conduct](docs/code-of-conduct.md).
 - Report security issues privately following [SECURITY.md](SECURITY.md).
-

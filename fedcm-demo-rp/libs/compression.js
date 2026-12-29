@@ -199,7 +199,7 @@ function createCompression({ minSize = DEFAULT_MIN_SIZE } = {}) {
         zlib.brotliCompress(
           body,
           { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } },
-          finish
+          finish,
         );
       } else {
         zlib.gzip(body, finish);

@@ -89,7 +89,7 @@ export async function postJson(path, payload = {}) {
 
 export async function signOutAndRedirect(
   message = "Signing out...",
-  backPath = location.pathname
+  backPath = location.pathname,
 ) {
   loading.start();
   toast(message);
@@ -101,8 +101,18 @@ export async function signOutAndRedirect(
   location.href = `/signout?back=${encodeURIComponent(backPath)}`;
 }
 
+function hasControlChar(value) {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function parseSafeHttpsUrl(raw) {
-  if (typeof raw !== "string" || !raw || /[\u0000-\u001F\u007F]/.test(raw)) {
+  if (typeof raw !== "string" || !raw || hasControlChar(raw)) {
     return null;
   }
   try {
@@ -119,7 +129,7 @@ function parseSafeHttpsUrl(raw) {
 export function renderSignedIn(
   container,
   user,
-  { onSignOut, onDisconnect, payloadTitle, payloadData } = {}
+  { onSignOut, onDisconnect, payloadTitle, payloadData } = {},
 ) {
   if (!container) return;
   container.replaceChildren();
@@ -206,7 +216,7 @@ export function renderSignedIn(
     Object.assign(document.createElement("code"), {
       textContent: "IdentityCredential.disconnect()",
     }),
-    " to unlink the IdP account from this RP."
+    " to unlink the IdP account from this RP.",
   );
   container.appendChild(hint);
   status.focus({ preventScroll: true });

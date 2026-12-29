@@ -81,7 +81,12 @@ function createUserStore(role) {
     dynamicUsers.set(plain.username, plain);
   };
 
-  const getOrCreateIframeUser = ({ user_id, username = "", name = "", picture = "" }) => {
+  const getOrCreateIframeUser = ({
+    user_id,
+    username = "",
+    name = "",
+    picture = "",
+  }) => {
     if (iframeUsers.has(user_id)) {
       const existing = iframeUsers.get(user_id);
       iframeUsers.delete(user_id);

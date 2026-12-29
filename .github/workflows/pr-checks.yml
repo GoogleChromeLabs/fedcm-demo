@@ -2,53 +2,163 @@
 
 name: Repository Quality Checks
 
-# Trigger this workflow on every pull request that targets the 'main' branch
 on:
+  push:
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
-  # This job will run our validation scripts, ESLint, and API integration tests
+  # Required branch-protection check: headers, required files, Prettier, ESLint,
+  # Stylelint, API/HTML-validate integration tests, and production dep audits.
   lint-and-validate:
-    runs-on: ubuntu-latest # Use the latest standard Linux runner
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
 
     steps:
-      # Step 1: Check out the repository's code so we can access the files
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Step 2: Set up Node.js, which is required to run our scripts
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
+          node-version-file: ".nvmrc"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            fedcm-demo-rp/package-lock.json
+            fedcm-demo-idp/package-lock.json
 
-      # Step 3: Run the header check script on all relevant files
-      - name: Check for License and Disclaimer Headers
-        run: npm run lint:headers
-
-      # Step 4: Run the script to check for required files in demo directories
-      - name: Check for Required Files (README, LICENSE, etc.)
-        run: npm run lint:files
-
-      # Step 5: Install root and service dependencies without running lifecycle scripts
       - name: Install Dependencies
         run: |
           npm ci --ignore-scripts
           npm --prefix ./fedcm-demo-rp ci --ignore-scripts
           npm --prefix ./fedcm-demo-idp ci --ignore-scripts
 
-      # Step 6: Run ESLint across services, lint scripts, and tests
-      - name: Lint JavaScript with ESLint
-        run: npm run lint
+      - name: Run Quality Checks and API Tests
+        run: npm run check
 
-      # Step 7: Run fast Node.js API and security integration tests
-      - name: Run API & Security Integration Tests
-        run: npm run test:api
+      - name: Audit Production Service Dependencies
+        run: npm run audit:deps
+
+  docker-and-workflow-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint Shell Scripts with ShellCheck
+        run: shellcheck mock-cross-site-env.sh
+
+      - name: Lint Dockerfiles with Hadolint
+        run: |
+          docker run --rm -i hadolint/hadolint:v2.12.0-alpine < fedcm-demo-rp/Dockerfile
+          docker run --rm -i hadolint/hadolint:v2.12.0-alpine < fedcm-demo-idp/Dockerfile
+
+      - name: Build RP and IdP Docker Images
+        run: |
+          docker build -t fedcm-demo-rp:ci ./fedcm-demo-rp
+          docker build -t fedcm-demo-idp:ci ./fedcm-demo-idp
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            fedcm-demo-rp/package-lock.json
+            fedcm-demo-idp/package-lock.json
+
+      - name: Bootstrap Local Environment and Dependencies
+        run: |
+          cp .env.example .env
+          npm ci --ignore-scripts
+          npm --prefix ./fedcm-demo-rp ci --ignore-scripts
+          npm --prefix ./fedcm-demo-idp ci --ignore-scripts
+          node ./node_modules/@radically-straightforward/caddy/scripts.mjs postinstall
+
+      - name: Resolve Playwright Version
+        id: playwright-version
+        run: |
+          version=$(node -p "require('./node_modules/@playwright/test/package.json').version")
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright Chromium System Dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Start Local Stack and Run Playwright E2E Suite
+        run: |
+          set -euo pipefail
+          setsid npm start > /tmp/fedcm-stack.log 2>&1 &
+          STACK_PID=$!
+          cleanup() {
+            kill -TERM -- "-${STACK_PID}" 2>/dev/null || true
+            ./node_modules/.bin/caddy stop >/dev/null 2>&1 || true
+            wait "${STACK_PID}" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          if ! ./node_modules/.bin/wait-on --timeout 60000 \
+            http-get://127.0.0.1:8080/healthz \
+            http-get://127.0.0.1:8081/healthz \
+            http-get://127.0.0.1:8082/healthz \
+            tcp:127.0.0.1:8443; then
+            echo "::error::Local FedCM stack failed to start within 60s."
+            cat /tmp/fedcm-stack.log || true
+            cat caddy.log || true
+            exit 1
+          fi
+          xvfb-run -a --server-args="-screen 0 1280x800x24" npm run test:e2e
+
+      - name: Upload Playwright Report on Failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

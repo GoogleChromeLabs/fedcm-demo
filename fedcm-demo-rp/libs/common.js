@@ -142,13 +142,21 @@ class UserStore {
   }
 }
 
-const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
+function hasControlChar(value) {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /**
  * Allows only valid https: avatar URLs with no ASCII control characters.
  */
 function sanitizePictureUrl(raw) {
-  if (typeof raw !== "string" || !raw || CONTROL_CHAR_RE.test(raw)) {
+  if (typeof raw !== "string" || !raw || hasControlChar(raw)) {
     return "";
   }
   try {
@@ -166,7 +174,7 @@ function sanitizePictureUrl(raw) {
 function getSafeRedirectPath(raw) {
   if (
     typeof raw !== "string" ||
-    CONTROL_CHAR_RE.test(raw) ||
+    hasControlChar(raw) ||
     !/^\/(?!\/)/.test(raw) ||
     raw.includes("\\")
   ) {
@@ -210,7 +218,7 @@ function createSessionCheck(userStore) {
     const fetchSite = req.header("Sec-Fetch-Site");
     const fetchMode = req.header("Sec-Fetch-Mode");
     const isBrowserSubresourceFetch = Boolean(
-      fetchSite && fetchMode && fetchMode !== "navigate"
+      fetchSite && fetchMode && fetchMode !== "navigate",
     );
     if (
       req.method === "GET" &&
@@ -266,13 +274,13 @@ function securityHeaders({ idp1Url, idp2Url }) {
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader(
       "Strict-Transport-Security",
-      "max-age=31536000; includeSubDomains"
+      "max-age=31536000; includeSubDomains",
     );
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
     res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
     res.setHeader(
       "Permissions-Policy",
-      "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+      "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
     );
     res.setHeader("Content-Security-Policy", csp);
     return next();

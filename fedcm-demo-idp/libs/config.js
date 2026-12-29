@@ -46,7 +46,10 @@ const ACCOUNT_STATUSES = Object.freeze([
   Object.freeze({ value: "signed_in", string: "Signed In" }),
   Object.freeze({ value: "session_expired", string: "Session Expired" }),
   Object.freeze({ value: "invalid_request", string: "Invalid Request" }),
-  Object.freeze({ value: "unauthorized_client", string: "Unauthorized Client" }),
+  Object.freeze({
+    value: "unauthorized_client",
+    string: "Unauthorized Client",
+  }),
   Object.freeze({ value: "access_denied", string: "Access Denied" }),
   Object.freeze({ value: "server_error", string: "Server Error" }),
   Object.freeze({
@@ -76,7 +79,9 @@ function parseRequiredOrigin(env, key) {
     }
     return parsed.origin;
   } catch (err) {
-    throw new Error(`Invalid URL for ${key}: "${raw}" (${err.message})`);
+    throw new Error(`Invalid URL for ${key}: "${raw}" (${err.message})`, {
+      cause: err,
+    });
   }
 }
 
@@ -106,11 +111,11 @@ function loadConfig(env = process.env) {
   }
 
   const missing = ["RP_URL", "IDP1_URL", "IDP2_URL"].filter(
-    (key) => !env[key] || String(env[key]).trim() === ""
+    (key) => !env[key] || String(env[key]).trim() === "",
   );
   if (missing.length > 0) {
     throw new Error(
-      `Missing required environment variables: ${missing.join(", ")}`
+      `Missing required environment variables: ${missing.join(", ")}`,
     );
   }
 
@@ -147,7 +152,8 @@ function loadConfig(env = process.env) {
       idp1JwksUrl = parsedJwks.toString();
     } catch (err) {
       throw new Error(
-        `Invalid URL for IDP1_JWKS_URL: "${env.IDP1_JWKS_URL}" (${err.message})`
+        `Invalid URL for IDP1_JWKS_URL: "${env.IDP1_JWKS_URL}" (${err.message})`,
+        { cause: err },
       );
     }
   }
@@ -165,7 +171,8 @@ function loadConfig(env = process.env) {
       codeSource = parsedCodeSource.toString();
     } catch (err) {
       throw new Error(
-        `Invalid URL for CODE_SOURCE: "${env.CODE_SOURCE}" (${err.message})`
+        `Invalid URL for CODE_SOURCE: "${env.CODE_SOURCE}" (${err.message})`,
+        { cause: err },
       );
     }
   }

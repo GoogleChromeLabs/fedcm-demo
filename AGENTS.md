@@ -55,7 +55,7 @@ cloudbuild.yaml      # Builds 2 images (RP + IdP) and deploys 3 Cloud Run servic
 - **Origin, CORS, and CSRF enforcement**:
   - FedCM IdP endpoints require `Sec-Fetch-Dest: webidentity` (`fedcmCsrfCheck`) and allowlisted `fedcmCors` (`Access-Control-Allow-Origin` checked against `config.allowedOrigins`, `Access-Control-Allow-Credentials: true`, `Vary: Origin`). Never use wildcard CORS with credentials.
   - Same-origin XHR endpoints (`POST /verify`, IdP account/auth APIs) require `X-Requested-With: XMLHttpRequest` and reject cross-site `Sec-Fetch-Site` headers.
-- **Atomic single-use nonces & session fixation**: Delete `req.session.nonce`, claim it synchronously against replay, and persist the session *before* any async JWKS/JWT verification. Regenerate the session ID on sign-in.
+- **Atomic single-use nonces & session fixation**: Delete `req.session.nonce`, claim it synchronously against replay, and persist the session _before_ any async JWKS/JWT verification. Regenerate the session ID on sign-in.
 - **Cryptographic ID token verification**: Verify `ES256` signatures via `jose` against the allowed IdP's remote JWKS (`/.well-known/jwks.json`), enforcing `iss`, `aud` (`RP_URL`), `exp`, `nonce`, and `sub`. For structured JSON assertion responses, read user claims strictly from the verified JWT payload—never unsigned JSON fields.
 - **XSS, CSP, and redirect hygiene**: Use per-request CSP nonces and Trusted Types where enabled, keep `frame-ancestors 'none'` (or `RP_URL` on `/iframe*`), render dynamic content with DOM APIs (`textContent` / `createElement`—never `innerHTML`), allow only `https:` avatar URLs, and validate redirect targets (`getSafeRedirectPath` / `sanitizeBackUrl`).
 - **FedCM hint naming**: RP JavaScript calls use camelCase (`loginHint`, `domainHint`, `configURL`, `clientId`), while IdP JSON responses use snake_case (`login_hints`, `domain_hints`, `label_hints`, `account_label`).
@@ -82,10 +82,11 @@ cloudbuild.yaml      # Builds 2 images (RP + IdP) and deploys 3 Cloud Run servic
 - **Health endpoints**: Both RP and IdP expose `GET /healthz` for local checks and container loopback `HEALTHCHECK`s. On Cloud Run, Google Front End (GFE) reserves `/healthz` on external requests (`404`), so probe `/` or `/.well-known/web-identity` externally.
 - **Mandatory checks before committing or opening a PR**:
   ```bash
-  npm run check          # Runs lint:headers, lint:files, lint, and test:api
+  npm run check          # Runs lint:headers, lint:files, format:check, lint, lint:css, and test:api
+  npm run audit:deps     # Audits production dependencies in RP and IdP services
   npm run test:e2e       # Playwright Chromium FedCM suite against local Caddy HTTPS
   ```
-  Individual scripts (`npm run lint:headers`, `npm run lint:files`, `npm run lint`, `npm run test:api`) can also be run directly during iteration.
+  Individual scripts (`npm run lint:headers`, `npm run lint:files`, `npm run format`, `npm run format:check`, `npm run lint`, `npm run lint:css`, `npm run audit:deps`, `npm run test:api`) can also be run directly during iteration.
 
 ## 6. Open-Source & PR Hygiene
 

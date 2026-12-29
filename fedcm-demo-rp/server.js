@@ -46,7 +46,7 @@ const ALLOWED_DISCLOSURE_FIELDS = new Set([
 function sanitizeDisclosureShownFor(raw) {
   const candidates = Array.isArray(raw)
     ? raw.flatMap((entry) =>
-        typeof entry === "string" ? entry.split(",") : []
+        typeof entry === "string" ? entry.split(",") : [],
       )
     : typeof raw === "string"
       ? raw.split(",")
@@ -98,12 +98,12 @@ function timingSafeStringEqual(a, b) {
 
 const saveSession = (req) =>
   new Promise((resolve, reject) =>
-    req.session.save((err) => (err ? reject(err) : resolve()))
+    req.session.save((err) => (err ? reject(err) : resolve())),
   );
 
 const regenerateSession = (req) =>
   new Promise((resolve, reject) =>
-    req.session.regenerate((err) => (err ? reject(err) : resolve()))
+    req.session.regenerate((err) => (err ? reject(err) : resolve())),
   );
 
 function issueNonce(req) {
@@ -119,11 +119,11 @@ function createApp(options = {}) {
   const rpUrl = normalizeOrigin(options.rpUrl ?? process.env.RP_URL, "RP_URL");
   const idp1Url = normalizeOrigin(
     options.idp1Url ?? process.env.IDP1_URL,
-    "IDP1_URL"
+    "IDP1_URL",
   );
   const idp2Url = normalizeOrigin(
     options.idp2Url ?? process.env.IDP2_URL,
-    "IDP2_URL"
+    "IDP2_URL",
   );
 
   const missing = [];
@@ -132,7 +132,7 @@ function createApp(options = {}) {
   if (!idp2Url) missing.push("IDP2_URL");
   if (missing.length > 0) {
     throw new Error(
-      `Missing required environment variable(s): ${missing.join(", ")}`
+      `Missing required environment variable(s): ${missing.join(", ")}`,
     );
   }
 
@@ -213,7 +213,9 @@ function createApp(options = {}) {
       forwardedProto &&
       forwardedProto.split(",")[0].trim().toLowerCase() === "http"
     ) {
-      const targetPath = req.originalUrl.startsWith("/") ? req.originalUrl : "/";
+      const targetPath = req.originalUrl.startsWith("/")
+        ? req.originalUrl
+        : "/";
       return res.redirect(301, `${rpUrl}${targetPath}`);
     }
     return next();
@@ -227,13 +229,13 @@ function createApp(options = {}) {
         res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
         res.setHeader(
           "Cache-Control",
-          "public, max-age=3600, stale-while-revalidate=86400"
+          "public, max-age=3600, stale-while-revalidate=86400",
         );
         if (/\.(?:css|html|js|json|svg)$/i.test(filePath)) {
           res.vary("Accept-Encoding");
         }
       },
-    })
+    }),
   );
   app.use(
     session({
@@ -253,7 +255,7 @@ function createApp(options = {}) {
         path: "/",
         maxAge: SESSION_MAX_AGE_MS,
       },
-    })
+    }),
   );
 
   const baseLocals = () => ({
@@ -295,7 +297,12 @@ function createApp(options = {}) {
     }
 
     const expectedNonce = storedNonce.value;
-    if (!claimNonceOnce(`${req.sessionID}|${expectedNonce}`, storedNonce.expiresAt)) {
+    if (
+      !claimNonceOnce(
+        `${req.sessionID}|${expectedNonce}`,
+        storedNonce.expiresAt,
+      )
+    ) {
       await saveSession(req);
       return res.status(401).json({ error: "Missing or expired nonce." });
     }
@@ -375,7 +382,7 @@ function createApp(options = {}) {
         responseBody.fedcm_meta = {
           is_auto_selected: Boolean(payload.fedcm_meta.is_auto_selected),
           disclosure_shown_for: sanitizeDisclosureShownFor(
-            payload.fedcm_meta.disclosure_shown_for
+            payload.fedcm_meta.disclosure_shown_for,
           ),
         };
       }
@@ -469,7 +476,8 @@ function createApp(options = {}) {
   app.get("/multi-idp", (req, res) => {
     renderDemo(res, "multi-idp-passive.html", {
       title: "Multiple Identity Providers (Passive) | FedCM RP Demo",
-      description: "FedCM Relying Party demo with multiple IdPs in passive mode",
+      description:
+        "FedCM Relying Party demo with multiple IdPs in passive mode",
       nonce: issueNonce(req),
     });
   });
@@ -652,7 +660,9 @@ function createApp(options = {}) {
       console.error("Unhandled request error:", err);
     }
     const message =
-      status >= 500 ? "Internal server error." : err.message || "Request error.";
+      status >= 500
+        ? "Internal server error."
+        : err.message || "Request error.";
     if (
       req.header("X-Requested-With") === "XMLHttpRequest" ||
       !req.accepts("html")
@@ -671,7 +681,7 @@ if (require.main === module) {
   const host = process.env.HOST || "0.0.0.0";
   const server = app.listen(port, host, () => {
     console.log(
-      `FedCM RP demo listening on http://${host}:${server.address().port}`
+      `FedCM RP demo listening on http://${host}:${server.address().port}`,
     );
   });
 

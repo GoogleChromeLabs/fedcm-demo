@@ -1,0 +1,12 @@
+{
+  "extends": ["stylelint-config-standard"],
+  "rules": {
+    "value-keyword-case": [
+      "lower",
+      {
+        "ignoreProperties": ["/^--font-/"],
+        "camelCaseSvgKeywords": true
+      }
+    ]
+  }
+}

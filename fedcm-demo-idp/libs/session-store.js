@@ -22,10 +22,7 @@
 const session = require("express-session");
 
 class MemorySessionStore extends session.Store {
-  constructor({
-    maxSessions = 2000,
-    defaultTtlMs = 24 * 60 * 60 * 1000,
-  } = {}) {
+  constructor({ maxSessions = 2000, defaultTtlMs = 24 * 60 * 60 * 1000 } = {}) {
     super();
     this.maxSessions = maxSessions;
     this.defaultTtlMs = defaultTtlMs;

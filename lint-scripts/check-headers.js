@@ -16,42 +16,57 @@
 
 // **This is not an officially supported Google product**
 
-const fs = require('fs');
-const path = require('path');
+const fs = require("fs");
+const path = require("path");
 
 // --- Configuration ---
-const APACHE_LICENSE_REGEX = /Copyright \d{4} Google (Inc|LLC)[\s\S]*Licensed under the Apache License, Version 2\.0/;
+const APACHE_LICENSE_REGEX =
+  /Copyright \d{4} Google (Inc|LLC)[\s\S]*Licensed under the Apache License, Version 2\.0/;
 
-const DISCLAIMER = 'This is not an officially supported Google product';
+const DISCLAIMER = "This is not an officially supported Google product";
 
 const IGNORE_CONFIG = {
-  directories: ['node_modules', '.git', '.github', 'dist', 'build'],
+  directories: ["node_modules", ".git", ".github", "dist", "build"],
   extensions: [
-    '.json', '.lock',
-    '.png', '.jpg', '.jpeg', '.gif', '.svg', '.ico',
-    '.wasm', '.bin', '.exe', '.dll', '.so',
-    '.zip', '.tar', '.gz', '.pdf', '.doc'
+    ".json",
+    ".lock",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".svg",
+    ".ico",
+    ".wasm",
+    ".bin",
+    ".exe",
+    ".dll",
+    ".so",
+    ".zip",
+    ".tar",
+    ".gz",
+    ".pdf",
+    ".doc",
   ],
-   filenames: [
-      'LICENSE',
-      'CODEOWNERS',
-      '.nvmrc',
-      '.gitignore',
-      '.dockerignore',
-      '.prettierignore',
-      '.stylelintignore',
-      '.npmrc',
-      '.pre-commit-config.yaml',
-      'requirements.txt',
-      '.gcloudignore',
-      '.ignore.md',
-      '.env',
-      'env.yaml',
-      'env.staging.yaml',
-      'env.prod.yaml',
-      'code-of-conduct.md'
-    ],
-   fullPaths: []
+  filenames: [
+    "LICENSE",
+    "CODEOWNERS",
+    ".nvmrc",
+    ".gitignore",
+    ".dockerignore",
+    ".prettierignore",
+    ".stylelintignore",
+    ".npmrc",
+    ".pre-commit-config.yaml",
+    "requirements.txt",
+    ".gcloudignore",
+    ".ignore.md",
+    ".env",
+    "env.yaml",
+    "env.staging.yaml",
+    "env.prod.yaml",
+    "code-of-conduct.md",
+  ],
+  fullPaths: [],
 };
 // --- End Configuration ---
 
@@ -62,7 +77,9 @@ function isIgnored(filePath) {
   if (IGNORE_CONFIG.extensions.includes(extension)) return true;
   if (IGNORE_CONFIG.fullPaths.includes(filePath)) return true;
   const directoryParts = filePath.split(path.sep);
-  return directoryParts.some(part => IGNORE_CONFIG.directories.includes(part));
+  return directoryParts.some((part) =>
+    IGNORE_CONFIG.directories.includes(part),
+  );
 }
 
 let hasFailed = false;
@@ -70,7 +87,7 @@ const files = process.argv.slice(2);
 
 console.log("ℹ️  CHECKING FOR OPEN SOURCE HEADERS...");
 
-files.forEach(file => {
+files.forEach((file) => {
   if (isIgnored(file)) {
     return;
   }
@@ -79,13 +96,13 @@ files.forEach(file => {
     const buffer = fs.readFileSync(file);
     if (buffer.includes(0)) return; // Skip binary files
 
-    const content = buffer.toString('utf8');
+    const content = buffer.toString("utf8");
     const missingHeaders = [];
 
     // --- Conditional Check Logic ---
-    const isReadme = path.basename(file).toLowerCase() === 'readme.md';
-    const isContributing = path.basename(file).toLowerCase() === 'contributing.md';
-
+    const isReadme = path.basename(file).toLowerCase() === "readme.md";
+    const isContributing =
+      path.basename(file).toLowerCase() === "contributing.md";
 
     if (isReadme || isContributing) {
       // Rule for README.md files: ONLY check for the disclaimer.
@@ -95,7 +112,7 @@ files.forEach(file => {
     } else {
       // Rule for all other files: check for BOTH license and disclaimer.
       if (!APACHE_LICENSE_REGEX.test(content)) {
-        missingHeaders.push('  - A valid Apache License header.');
+        missingHeaders.push("  - A valid Apache License header.");
       }
       if (!content.includes(DISCLAIMER)) {
         missingHeaders.push(`  - The disclaimer: "${DISCLAIMER}"`);
@@ -103,21 +120,20 @@ files.forEach(file => {
     }
     // --- End Conditional Logic ---
 
-
     if (missingHeaders.length > 0) {
       console.error(`
 -----------------------------------------------------------------------
 ❌ Header Check Failed
 File:    ${file}
 Problem: The following required headers were missing or incorrect:
-${missingHeaders.join('\n')}
+${missingHeaders.join("\n")}
 
 Action:  Please add the required content to the file.
 -----------------------------------------------------------------------`);
       hasFailed = true;
     }
   } catch (error) {
-    if (error.code !== 'ENOENT') {
+    if (error.code !== "ENOENT") {
       console.error(`\n❌ ERROR: Could not read file ${file}:`, error);
       hasFailed = true;
     }
