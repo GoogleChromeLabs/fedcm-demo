@@ -28,12 +28,26 @@ repos:
         name: Check for required README.md and LICENSE files in demos
         entry: node lint-scripts/check-required-files.js
         language: system
-        files: '.*'
+        files: ".*"
+        pass_filenames: false
+
+      - id: prettier
+        name: Check code formatting with Prettier
+        entry: npm run format:check
+        language: system
+        files: ".*"
         pass_filenames: false
 
       - id: eslint
-        name: Lint JavaScript with ESLint
+        name: Lint JavaScript and inline view scripts with ESLint
         entry: npm run lint
         language: system
-        files: \.(m?js)$
+        files: \.(m?js|html|js\.hbs)$
+        pass_filenames: false
+
+      - id: stylelint
+        name: Lint CSS with Stylelint
+        entry: npm run lint:css
+        language: system
+        files: \.css$
         pass_filenames: false

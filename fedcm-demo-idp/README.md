@@ -1,4 +1,4 @@
-*This is not an officially supported Google product*
+_This is not an officially supported Google product_
 
 # FedCM Identity Provider (IdP) Demo
 

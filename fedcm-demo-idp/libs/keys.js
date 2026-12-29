@@ -55,7 +55,9 @@ function parsePrivateJwk(config) {
     try {
       raw = JSON.parse(config.privateJwkJson);
     } catch (err) {
-      throw new Error(`Invalid IDP_PRIVATE_JWK JSON: ${err.message}`);
+      throw new Error(`Invalid IDP_PRIVATE_JWK JSON: ${err.message}`, {
+        cause: err,
+      });
     }
   } else {
     raw = DEMO_PRIVATE_JWKS[config.role];
@@ -70,7 +72,9 @@ function parsePrivateJwk(config) {
     typeof raw.y !== "string" ||
     typeof raw.d !== "string"
   ) {
-    throw new Error("IDP_PRIVATE_JWK must be a valid ES256 (P-256) private JWK.");
+    throw new Error(
+      "IDP_PRIVATE_JWK must be a valid ES256 (P-256) private JWK.",
+    );
   }
 
   const kid =

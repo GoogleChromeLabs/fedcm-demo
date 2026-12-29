@@ -16,7 +16,7 @@
  NOTE: This is not an officially supported Google product
 -->
 
-*This is not an officially supported Google product.*
+_This is not an officially supported Google product._
 
 # Contributing to FedCM Demos
 

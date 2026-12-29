@@ -111,7 +111,7 @@ const SCOPE_DESCRIPTIONS = Object.freeze({
 function buildCsp(
   cspNonce,
   frameAncestors,
-  { connectSrc = "'self'", isDevEnv = false } = {}
+  { connectSrc = "'self'", isDevEnv = false } = {},
 ) {
   const imgSrc = isDevEnv
     ? "img-src 'self' https: http://localhost:* http://127.0.0.1:*"
@@ -211,18 +211,18 @@ function createApp(env = process.env) {
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader(
       "Strict-Transport-Security",
-      "max-age=31536000; includeSubDomains"
+      "max-age=31536000; includeSubDomains",
     );
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
     res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
     res.setHeader(
       "Permissions-Policy",
-      "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+      "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
     );
     res.setHeader(
       "Content-Security-Policy",
-      buildCsp(cspNonce, "'none'", { isDevEnv: config.isDevEnv })
+      buildCsp(cspNonce, "'none'", { isDevEnv: config.isDevEnv }),
     );
     return next();
   });
@@ -253,13 +253,15 @@ function createApp(env = process.env) {
         res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
         res.setHeader(
           "Cache-Control",
-          "public, max-age=3600, stale-while-revalidate=86400"
+          "public, max-age=3600, stale-while-revalidate=86400",
         );
-        if (COMPRESSIBLE_STATIC_EXTS.has(path.extname(filePath).toLowerCase())) {
+        if (
+          COMPRESSIBLE_STATIC_EXTS.has(path.extname(filePath).toLowerCase())
+        ) {
           res.vary("Accept-Encoding");
         }
       },
-    })
+    }),
   );
 
   app.use(
@@ -277,7 +279,7 @@ function createApp(env = process.env) {
         sameSite: config.useSecureCookies ? "none" : "lax",
         maxAge: 24 * 60 * 60 * 1000,
       },
-    })
+    }),
   );
 
   const brandConfig = {
@@ -395,7 +397,7 @@ function createApp(env = process.env) {
     res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.setHeader(
       "Cache-Control",
-      "public, max-age=3600, stale-while-revalidate=86400"
+      "public, max-age=3600, stale-while-revalidate=86400",
     );
     return res.render("fedcm.js.hbs", {
       layout: false,
@@ -413,7 +415,7 @@ function createApp(env = process.env) {
     res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.setHeader(
       "Cache-Control",
-      "public, max-age=3600, stale-while-revalidate=86400"
+      "public, max-age=3600, stale-while-revalidate=86400",
     );
     return res.render("client.js.hbs", {
       layout: false,
@@ -507,10 +509,7 @@ function createApp(env = process.env) {
     const tx = typeof req.query.tx === "string" ? req.query.tx.trim() : "";
     const pending = req.session?.pendingContinuations;
     const record =
-      tx &&
-      pending &&
-      typeof pending === "object" &&
-      Object.hasOwn(pending, tx)
+      tx && pending && typeof pending === "object" && Object.hasOwn(pending, tx)
         ? pending[tx]
         : null;
 
@@ -599,7 +598,7 @@ function createApp(env = process.env) {
       buildCsp(res.locals.cspNonce, config.rpUrl, {
         connectSrc,
         isDevEnv: config.isDevEnv,
-      })
+      }),
     );
 
     if (config.role === "idp2") {
@@ -630,7 +629,9 @@ function createApp(env = process.env) {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader(
       "Content-Security-Policy",
-      buildCsp(res.locals.cspNonce, config.rpUrl, { isDevEnv: config.isDevEnv })
+      buildCsp(res.locals.cspNonce, config.rpUrl, {
+        isDevEnv: config.isDevEnv,
+      }),
     );
     return res.render("iframe-storage-access.html", {
       layout: false,
@@ -646,7 +647,7 @@ function createApp(env = process.env) {
       const rawToken = req.body?.token;
       const nonceId = getCookieValue(
         req.headers.cookie,
-        config.iframeNonceCookieName
+        config.iframeNonceCookieName,
       );
       // Single-use nonce: synchronously look up and delete before awaiting verification.
       const storedNonce = nonceId ? iframeNonces.get(nonceId) : null;
@@ -667,7 +668,7 @@ function createApp(env = process.env) {
       try {
         const payload = await keyManager.verifyIdp1Token(
           rawToken,
-          storedNonce.value
+          storedNonce.value,
         );
         const rawPicture =
           typeof payload.picture === "string" ? payload.picture : "";
@@ -768,7 +769,7 @@ if (require.main === module) {
   const { port, host, role, origin } = app.locals.config;
   const server = app.listen(port, host, () => {
     console.log(
-      `FedCM IdP (${role}) listening on http://${host}:${server.address().port} (${origin})`
+      `FedCM IdP (${role}) listening on http://${host}:${server.address().port} (${origin})`,
     );
   });
 

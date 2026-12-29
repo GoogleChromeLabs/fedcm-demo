@@ -18,17 +18,17 @@
  * NOTE: This is not an officially supported Google product
  */
 
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   webServer: {
-    command: 'npm start',
+    command: "npm start",
     port: 8443,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: true,
     timeout: 120 * 1000,
   },
-  testDir: './tests',
-  testMatch: '**/*.spec.js',
+  testDir: "./tests",
+  testMatch: "**/*.spec.js",
   /* Run tests sequentially because demo servers share in-memory demo stores. */
   fullyParallel: false,
   workers: 1,
@@ -37,21 +37,26 @@ export default defineConfig({
   /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: 'html',
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "html",
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-    trace: 'on-first-retry',
-    // Run headless in CI and headed locally so FedCM browser UI is inspectable.
-    headless: !!process.env.CI,
+    trace: "on-first-retry",
+    // FedCM browser UI requires headed Chromium (run under xvfb-run on headless Linux / CI).
+    headless: false,
     ignoreHTTPSErrors: true,
+    launchOptions: {
+      args: process.env.CI
+        ? ["--disable-dev-shm-usage", "--ignore-certificate-errors"]
+        : ["--ignore-certificate-errors"],
+    },
   },
 
   /* Configure projects for major browsers */
   projects: [
     {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
     },
   ],
 });

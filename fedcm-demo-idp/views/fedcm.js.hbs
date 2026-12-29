@@ -150,7 +150,7 @@ export class IdentityProvider {
         accountHint: accountId,
       });
     } catch (e) {
-      throw new Error(`Failed disconnecting: ${e.message}`);
+      throw new Error(`Failed disconnecting: ${e.message}`, { cause: e });
     }
   }
 }

@@ -15,13 +15,8 @@
         "https://fedcm-demo-rp-staging-743540596966.us-central1.run.app"
       ],
       "status": "signed_in",
-      "login_hints": [
-        "demo@example.com",
-        "elisa"
-      ],
-      "label_hints": [
-        "personal"
-      ]
+      "login_hints": ["demo@example.com", "elisa"],
+      "label_hints": ["personal"]
     },
     {
       "username": "hhjs@example.com",
@@ -33,13 +28,8 @@
       "picture": "https://www.gravatar.com/avatar/185365c554618aad5b4662d52d7df772?s=160&d=identicon",
       "approved_clients": [],
       "status": "signed_in",
-      "login_hints": [
-        "hhjs@example.com",
-        "bob"
-      ],
-      "label_hints": [
-        "developer"
-      ]
+      "login_hints": ["hhjs@example.com", "bob"],
+      "label_hints": ["developer"]
     },
     {
       "username": "agektmr",
@@ -50,13 +40,8 @@
       "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d?s=160&d=identicon",
       "approved_clients": [],
       "status": "signed_in",
-      "login_hints": [
-        "agektmr",
-        "agektmr@example.com"
-      ],
-      "label_hints": [
-        "developer"
-      ]
+      "login_hints": ["agektmr", "agektmr@example.com"],
+      "label_hints": ["developer"]
     },
     {
       "username": "john.doe",
@@ -67,14 +52,8 @@
       "picture": "https://www.gravatar.com/avatar/185365c554618aad5b4662d52d7df772?s=160&d=identicon",
       "approved_clients": [],
       "status": "signed_in",
-      "login_hints": [
-        "john.doe",
-        "john.doe@example.com"
-      ],
-      "label_hints": [
-        "personal",
-        "developer"
-      ]
+      "login_hints": ["john.doe", "john.doe@example.com"],
+      "label_hints": ["personal", "developer"]
     },
     {
       "username": "demo@allowed-domain.example",
@@ -85,9 +64,7 @@
       "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d?s=160&d=identicon",
       "approved_clients": [],
       "status": "signed_in",
-      "domain_hints": [
-        "allowed-domain.example"
-      ]
+      "domain_hints": ["allowed-domain.example"]
     }
   ],
   "idp2": [
@@ -106,13 +83,8 @@
         "https://fedcm-demo-rp-staging-743540596966.us-central1.run.app"
       ],
       "status": "signed_in",
-      "login_hints": [
-        "demo@example.com",
-        "alex"
-      ],
-      "label_hints": [
-        "personal"
-      ]
+      "login_hints": ["demo@example.com", "alex"],
+      "label_hints": ["personal"]
     },
     {
       "username": "agektmr",
@@ -123,13 +95,8 @@
       "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d?s=160&d=identicon",
       "approved_clients": [],
       "status": "signed_in",
-      "login_hints": [
-        "agektmr",
-        "agektmr@example.com"
-      ],
-      "label_hints": [
-        "developer"
-      ]
+      "login_hints": ["agektmr", "agektmr@example.com"],
+      "label_hints": ["developer"]
     },
     {
       "username": "john.doe",
@@ -140,14 +107,8 @@
       "picture": "https://www.gravatar.com/avatar/185365c554618aad5b4662d52d7df772?s=160&d=identicon",
       "approved_clients": [],
       "status": "signed_in",
-      "login_hints": [
-        "john.doe",
-        "john.doe@example.com"
-      ],
-      "label_hints": [
-        "personal",
-        "developer"
-      ]
+      "login_hints": ["john.doe", "john.doe@example.com"],
+      "label_hints": ["personal", "developer"]
     },
     {
       "username": "demo@allowed-domain.example",
@@ -158,9 +119,7 @@
       "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d?s=160&d=identicon",
       "approved_clients": [],
       "status": "signed_in",
-      "domain_hints": [
-        "allowed-domain.example"
-      ]
+      "domain_hints": ["allowed-domain.example"]
     }
   ]
 }

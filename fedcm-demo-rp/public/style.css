@@ -18,13 +18,14 @@
 
 :root {
   color-scheme: light dark;
+
   --primary: light-dark(#007675, #56d4d2);
   --primary-hover: light-dark(#005f5e, #7ee2e0);
-  --primary-tint: light-dark(rgba(0, 118, 117, 0.1), rgba(86, 212, 210, 0.16));
-  --on-primary: light-dark(#ffffff, #062121);
+  --primary-tint: light-dark(rgb(0 118 117 / 10%), rgb(86 212 210 / 16%));
+  --on-primary: light-dark(#fff, #062121);
   --header-bg: light-dark(#007675, #0f3d3d);
-  --header-text: #ffffff;
-  --surface: light-dark(#ffffff, #121417);
+  --header-text: #fff;
+  --surface: light-dark(#fff, #121417);
   --surface-muted: light-dark(#f8f9fa, #1c2026);
   --surface-code: light-dark(#f1f3f4, #242933);
   --border: light-dark(#dadce0, #3c4043);
@@ -35,8 +36,8 @@
   --warning-text: light-dark(#a50e0e, #f6aea9);
   --radius: 8px;
   --header-height: 60px;
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    sans-serif;
+  --font-sans:
+    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -112,7 +113,7 @@ header.top-app-bar {
   right: 0;
   z-index: 1000;
   min-block-size: var(--header-height);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 16%);
 
   & .bar-start {
     display: flex;
@@ -145,11 +146,11 @@ header.top-app-bar {
     transition: background-color 0.15s ease;
 
     &:hover {
-      background-color: rgba(255, 255, 255, 0.16);
+      background-color: rgb(255 255 255 / 16%);
     }
 
     &:focus-visible {
-      background-color: rgba(255, 255, 255, 0.16);
+      background-color: rgb(255 255 255 / 16%);
       outline: 2px solid currentColor;
       outline-offset: 2px;
     }
@@ -237,7 +238,9 @@ h2.center {
   text-decoration: none;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 
   &:focus-visible {
     outline: 2px solid var(--primary);
@@ -378,14 +381,14 @@ h2.center {
   color: var(--primary);
   margin: 0 0 12px;
 
-  &:focus:not(:focus-visible) {
-    outline: none;
-  }
-
   &:focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 4px;
     border-radius: 4px;
+  }
+
+  &:focus:not(:focus-visible) {
+    outline: none;
   }
 }
 
@@ -441,7 +444,7 @@ h2.center {
     margin: 0;
     font-size: 0.9rem;
     color: var(--text);
-    word-break: break-word;
+    overflow-wrap: anywhere;
   }
 
   & .error-note {
@@ -487,7 +490,9 @@ h2.center {
   border: 1px solid var(--input-border);
   border-radius: var(--radius);
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 
   &:first-of-type {
     margin-top: 4px;
@@ -557,8 +562,7 @@ iframe {
   cursor: pointer;
 }
 
-.demo-iframe,
-.idp2-iframe {
+.demo-iframe {
   width: 100%;
   max-width: 560px;
   min-height: 420px;
@@ -751,7 +755,7 @@ pre {
   min-width: 240px;
   max-width: min(90vw, 480px);
   background-color: light-dark(#323232, #e8eaed);
-  color: light-dark(#ffffff, #202124);
+  color: light-dark(#fff, #202124);
   text-align: center;
   border: none;
   border-radius: var(--radius);
@@ -761,9 +765,11 @@ pre {
   margin: 0;
   transform: translateX(-50%);
   font-size: 0.9rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
   opacity: 0;
-  transition: opacity 0.2s ease, display 0.2s allow-discrete,
+  transition:
+    opacity 0.2s ease,
+    display 0.2s allow-discrete,
     overlay 0.2s allow-discrete;
 
   &:popover-open,

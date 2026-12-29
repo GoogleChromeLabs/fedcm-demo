@@ -18,96 +18,107 @@
  * NOTE: This is not an officially supported Google product
  */
 
-import globals from 'globals';
+import js from "@eslint/js";
+import eslintConfigPrettier from "eslint-config-prettier";
+import html from "eslint-plugin-html";
+import noUnsanitized from "eslint-plugin-no-unsanitized";
+import pluginSecurity from "eslint-plugin-security";
+import globals from "globals";
 
-const baseRules = {
-  'no-undef': 'error',
-  'no-unused-vars': [
-    'error',
+const sharedRules = {
+  "no-unused-vars": [
+    "error",
     {
-      argsIgnorePattern: '^_',
-      varsIgnorePattern: '^_',
-      caughtErrors: 'none',
+      argsIgnorePattern: "^_",
+      varsIgnorePattern: "^_",
+      caughtErrors: "none",
     },
   ],
-  'no-const-assign': 'error',
-  'no-dupe-args': 'error',
-  'no-dupe-keys': 'error',
-  'no-duplicate-case': 'error',
-  'no-unreachable': 'error',
-  'use-isnan': 'error',
-  'valid-typeof': 'error',
-  eqeqeq: ['error', 'always', { null: 'ignore' }],
+  eqeqeq: ["error", "always", { null: "ignore" }],
+  "security/detect-object-injection": "off",
+  "security/detect-non-literal-fs-filename": "off",
+};
+
+const browserFedcmGlobals = {
+  ...globals.browser,
+  IdentityCredential: "readonly",
+  IdentityProvider: "readonly",
 };
 
 export default [
   {
     ignores: [
-      '**/node_modules/**',
-      '**/dist/**',
-      'fedcm-demo-idp-2/**',
-      'playwright-report/**',
-      'test-results/**',
+      "**/node_modules/**",
+      "**/dist/**",
+      "playwright-report/**",
+      "test-results/**",
     ],
   },
+  js.configs.recommended,
+  pluginSecurity.configs.recommended,
+  noUnsanitized.configs.recommended,
   {
     files: [
-      'fedcm-demo-rp/server.js',
-      'fedcm-demo-rp/libs/**/*.js',
-      'fedcm-demo-idp/server.js',
-      'fedcm-demo-idp/libs/**/*.js',
-      'lint-scripts/**/*.js',
+      "fedcm-demo-rp/server.js",
+      "fedcm-demo-rp/libs/**/*.js",
+      "fedcm-demo-idp/server.js",
+      "fedcm-demo-idp/libs/**/*.js",
+      "lint-scripts/**/*.js",
     ],
     languageOptions: {
       ecmaVersion: 2024,
-      sourceType: 'commonjs',
+      sourceType: "commonjs",
       globals: {
         ...globals.node,
       },
     },
-    rules: baseRules,
+    rules: sharedRules,
   },
   {
     files: [
-      'fedcm-demo-rp/public/**/*.js',
-      'fedcm-demo-idp/public/**/*.js',
+      "fedcm-demo-rp/public/**/*.js",
+      "fedcm-demo-idp/public/**/*.js",
+      "fedcm-demo-idp/views/**/*.js.hbs",
     ],
     languageOptions: {
       ecmaVersion: 2024,
-      sourceType: 'module',
+      sourceType: "module",
+      globals: browserFedcmGlobals,
+    },
+    rules: sharedRules,
+  },
+  {
+    files: ["fedcm-demo-rp/views/**/*.html", "fedcm-demo-idp/views/**/*.html"],
+    plugins: { html },
+    languageOptions: {
+      ecmaVersion: 2024,
+      sourceType: "module",
+      globals: browserFedcmGlobals,
+    },
+    rules: sharedRules,
+  },
+  {
+    files: ["eslint.config.mjs", "playwright.config.js", "tests/**/*.mjs"],
+    languageOptions: {
+      ecmaVersion: 2024,
+      sourceType: "module",
       globals: {
+        ...globals.node,
+      },
+    },
+    rules: sharedRules,
+  },
+  {
+    files: ["tests/**/*.js"],
+    languageOptions: {
+      ecmaVersion: 2024,
+      sourceType: "module",
+      globals: {
+        ...globals.node,
         ...globals.browser,
-        IdentityCredential: 'readonly',
-        IdentityProvider: 'readonly',
       },
     },
-    rules: baseRules,
+    rules: sharedRules,
   },
-  {
-    files: [
-      'eslint.config.mjs',
-      'playwright.config.js',
-      'tests/**/*.mjs',
-    ],
-    languageOptions: {
-      ecmaVersion: 2024,
-      sourceType: 'module',
-      globals: {
-        ...globals.node,
-      },
-    },
-    rules: baseRules,
-  },
-  {
-    files: ['tests/**/*.js'],
-    languageOptions: {
-      ecmaVersion: 2024,
-      sourceType: 'module',
-      globals: {
-        ...globals.node,
-        ...globals.browser,
-      },
-    },
-    rules: baseRules,
-  },
+  eslintConfigPrettier,
 ];

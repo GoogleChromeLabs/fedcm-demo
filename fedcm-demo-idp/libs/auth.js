@@ -214,7 +214,7 @@ function sanitizeMetricsPayload(raw) {
 
 function buildJsonUserInfo(
   user,
-  { minimalClaims = false, isAlreadyApproved = false, fedcmMeta } = {}
+  { minimalClaims = false, isAlreadyApproved = false, fedcmMeta } = {},
 ) {
   const info = { sub: user.id };
   if (minimalClaims) {
@@ -258,7 +258,7 @@ function buildJsonUserInfo(
 
 const saveSession = (req) =>
   new Promise((resolve, reject) =>
-    req.session.save((err) => (err ? reject(err) : resolve()))
+    req.session.save((err) => (err ? reject(err) : resolve())),
   );
 
 function createAuthRouter({ config, store, keyManager }) {
@@ -291,7 +291,11 @@ function createAuthRouter({ config, store, keyManager }) {
         : {};
 
     for (const [key, entry] of Object.entries(pending)) {
-      if (!entry || typeof entry.expiresAt !== "number" || entry.expiresAt <= now) {
+      if (
+        !entry ||
+        typeof entry.expiresAt !== "number" ||
+        entry.expiresAt <= now
+      ) {
         delete pending[key];
       }
     }
@@ -491,7 +495,9 @@ function createAuthRouter({ config, store, keyManager }) {
     res.setHeader("Cache-Control", "no-store");
     const password = req.body?.password;
     if (typeof password !== "string" || password.length === 0) {
-      return res.status(401).json({ error: "Enter at least one random letter." });
+      return res
+        .status(401)
+        .json({ error: "Enter at least one random letter." });
     }
 
     const username = req.session?.username;
@@ -656,7 +662,7 @@ function createAuthRouter({ config, store, keyManager }) {
         ? req.query.top_frame_origin
         : "";
     const clientIsThirdParty = Boolean(
-      clientId && topFrameOrigin && clientId !== topFrameOrigin
+      clientId && topFrameOrigin && clientId !== topFrameOrigin,
     );
 
     return res.json({
@@ -703,7 +709,7 @@ function createAuthRouter({ config, store, keyManager }) {
         tx,
         typeof record?.expiresAt === "number"
           ? record.expiresAt
-          : Date.now() + CONTINUATION_TX_TTL_MS
+          : Date.now() + CONTINUATION_TX_TTL_MS,
       );
       delete pending[tx];
       await saveSession(req);
@@ -758,7 +764,7 @@ function createAuthRouter({ config, store, keyManager }) {
       }
 
       return res.json({ token: signedJwt });
-    }
+    },
   );
 
   router.post(
@@ -832,7 +838,7 @@ function createAuthRouter({ config, store, keyManager }) {
         isAlreadyApproved,
       });
       return res.json({ token });
-    }
+    },
   );
 
   /**
@@ -922,7 +928,7 @@ function createAuthRouter({ config, store, keyManager }) {
           }),
         },
       });
-    }
+    },
   );
 
   router.post(
@@ -949,12 +955,12 @@ function createAuthRouter({ config, store, keyManager }) {
       }
 
       user.approved_clients = (user.approved_clients || []).filter(
-        (client) => client !== client_id
+        (client) => client !== client_id,
       );
       store.saveUser(user);
 
       return res.json({ account_id: user.id });
-    }
+    },
   );
 
   let latestMetricsPayload = null;
@@ -968,7 +974,7 @@ function createAuthRouter({ config, store, keyManager }) {
         received: false,
         message:
           "No metrics received yet — enable chrome://flags/#fedcm-metrics-endpoint and click Refresh.",
-      }
+      },
     );
   });
 

@@ -1,32 +1,52 @@
 {
   "name": "fedcm-demos",
   "version": "1.0.0",
-  "description": "A package to manage all FedCM demos.",
   "private": true,
-  "engines": {
-    "node": ">=24.0.0"
-  },
+  "description": "A package to manage all FedCM demos.",
   "scripts": {
+    "audit:deps": "npm --prefix ./fedcm-demo-rp audit --omit=dev --audit-level=moderate && npm --prefix ./fedcm-demo-idp audit --omit=dev --audit-level=moderate",
+    "caddy:run": "bash ./mock-cross-site-env.sh",
+    "caddy:wait-and-run": "bash ./mock-cross-site-env.sh",
+    "check": "npm run lint:headers && npm run lint:files && npm run format:check && npm run lint && npm run lint:css && npm run test:api",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "lint:css": "stylelint \"fedcm-demo-*/public/**/*.css\"",
+    "lint:files": "node lint-scripts/check-required-files.js",
+    "lint:headers": "git ls-files -z | xargs -0 node lint-scripts/check-headers.js",
     "setup": "npm --prefix ./fedcm-demo-rp ci --ignore-scripts && npm --prefix ./fedcm-demo-idp ci --ignore-scripts",
     "start": "concurrently -k --names \"RP,IDP1,IDP2,CADDY\" -c \"auto\" \"npm:start:rp\" \"npm:start:idp1\" \"npm:start:idp2\" \"npm:caddy:wait-and-run\"",
-    "start:rp": "node --env-file-if-exists=.env ./fedcm-demo-rp/server.js",
     "start:idp1": "IDP_ROLE=idp1 node --env-file-if-exists=.env ./fedcm-demo-idp/server.js",
     "start:idp2": "IDP_ROLE=idp2 node --env-file-if-exists=.env ./fedcm-demo-idp/server.js",
-    "caddy:wait-and-run": "bash ./mock-cross-site-env.sh",
-    "caddy:run": "bash ./mock-cross-site-env.sh",
-    "lint": "eslint .",
-    "lint:headers": "git ls-files -z | xargs -0 node lint-scripts/check-headers.js",
-    "lint:files": "node lint-scripts/check-required-files.js",
+    "start:rp": "node --env-file-if-exists=.env ./fedcm-demo-rp/server.js",
     "test:api": "node --test tests/api.test.mjs",
-    "test:e2e": "playwright test",
-    "check": "npm run lint:headers && npm run lint:files && npm run lint && npm run test:api"
+    "test:e2e": "playwright test"
+  },
+  "overrides": {
+    "domutils": "^4.1.2",
+    "eslint-plugin-html": {
+      "htmlparser2": "^12.0.0"
+    }
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@radically-straightforward/caddy": "^2.0.13",
     "concurrently": "^10.1.0",
     "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-html": "^8.2.1",
+    "eslint-plugin-no-unsanitized": "^4.1.5",
+    "eslint-plugin-security": "^4.2.1",
     "globals": "^17.15.1",
+    "html-validate": "^11.30.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-packagejson": "^3.1.0",
+    "stylelint": "^18.3.0",
+    "stylelint-config-standard": "^41.1.0",
     "wait-on": "^9.5.1"
+  },
+  "engines": {
+    "node": ">=24.0.0"
   }
 }

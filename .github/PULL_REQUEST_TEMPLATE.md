@@ -11,4 +11,3 @@ Closes #
 - [ ] `npm run test:e2e` passes (or explain why E2E tests do not apply)
 - [ ] New files include the Apache 2.0 license and Google disclaimer headers
 - [ ] Updated relevant documentation (`README.md`, service `README.md`, or `AGENTS.md`) if routes, env vars, or behavior changed
-

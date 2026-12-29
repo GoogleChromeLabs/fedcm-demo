@@ -38,6 +38,9 @@
       enterkeyhint="done"
       placeholder="Click here to sign in"
     />
+    <div class="button-row">
+      <button type="submit" class="btn btn-outlined">Continue</button>
+    </div>
   </form>
   <div id="status-note" class="status-note hidden" role="status" aria-live="polite"></div>
 </div>
@@ -163,7 +166,11 @@
     }
   }
 
-  $("#autofill-form").addEventListener("submit", (e) => e.preventDefault());
+  $("#autofill-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    $("#username").focus();
+    toast("Select your federated account from the autofill dropdown.");
+  });
 
   await triggerAutofill();
 </script>
