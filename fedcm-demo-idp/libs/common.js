@@ -19,14 +19,41 @@
 
 "use strict";
 
+const { sanitizeBackUrl } = require("./config");
+
+function isValidPictureUrl(value, isDevEnv = false) {
+  if (typeof value !== "string" || value.length === 0 || value.length > 2048) {
+    return false;
+  }
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol === "https:") {
+      return true;
+    }
+    if (
+      isDevEnv &&
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 const fedcmCsrfCheck = (req, res, next) => {
+  res.vary("Sec-Fetch-Dest");
   if (req.header("Sec-Fetch-Dest") === "webidentity") {
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     return next();
   }
   return res.status(400).json({ error: "Invalid FedCM request." });
 };
 
 const sameOriginCsrfCheck = (req, res, next) => {
+  res.vary("Sec-Fetch-Site");
   if (req.header("X-Requested-With") !== "XMLHttpRequest") {
     return res.status(400).json({ error: "Invalid access." });
   }
@@ -37,14 +64,26 @@ const sameOriginCsrfCheck = (req, res, next) => {
   return next();
 };
 
-function createSessionMiddleware(store) {
+function createSessionMiddleware(store, config) {
+  const buildSignInRedirect = (req) => {
+    if (
+      config &&
+      typeof req.query?.back === "string" &&
+      req.query.back.trim() !== ""
+    ) {
+      const back = sanitizeBackUrl(req.query.back, config);
+      return `/?back=${encodeURIComponent(back)}`;
+    }
+    return "/";
+  };
+
   const sessionCheck = (req, res, next) => {
     if (!req.session || !req.session["signed-in"]) {
-      return res.redirect(307, "/");
+      return res.redirect(307, buildSignInRedirect(req));
     }
     const user = store.getUser(req.session.username);
     if (!user) {
-      return res.redirect(307, "/");
+      return res.redirect(307, buildSignInRedirect(req));
     }
     res.locals.user = user;
     return next();
@@ -66,6 +105,7 @@ function createSessionMiddleware(store) {
 }
 
 module.exports = {
+  isValidPictureUrl,
   fedcmCsrfCheck,
   sameOriginCsrfCheck,
   createSessionMiddleware,

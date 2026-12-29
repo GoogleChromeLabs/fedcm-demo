@@ -16,11 +16,12 @@
  * NOTE: This is not an officially supported Google product
  */
 
-const crypto = require("crypto");
-const path = require("path");
+const crypto = require("node:crypto");
+const path = require("node:path");
 const express = require("express");
 const session = require("express-session");
 const { createRemoteJWKSet, decodeJwt, jwtVerify } = require("jose");
+const { createCompression } = require("./libs/compression");
 const { createViewEngine } = require("./libs/views");
 const {
   MemorySessionStore,
@@ -70,6 +71,31 @@ function normalizeOrigin(raw, envName) {
   return url.origin;
 }
 
+function normalizeHttpUrl(raw, envName) {
+  if (!raw || typeof raw !== "string") {
+    throw new Error(`Invalid URL for ${envName}: ${raw}`);
+  }
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`Invalid URL for ${envName}: ${raw}`);
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new Error(`Invalid URL scheme for ${envName}: ${raw}`);
+  }
+  return url.toString();
+}
+
+function timingSafeStringEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") {
+    return false;
+  }
+  const aBuf = Buffer.from(a, "utf8");
+  const bBuf = Buffer.from(b, "utf8");
+  return aBuf.length === bBuf.length && crypto.timingSafeEqual(aBuf, bBuf);
+}
+
 const saveSession = (req) =>
   new Promise((resolve, reject) =>
     req.session.save((err) => (err ? reject(err) : resolve()))
@@ -110,8 +136,11 @@ function createApp(options = {}) {
     );
   }
 
-  const codeSource =
-    options.codeSource ?? process.env.CODE_SOURCE ?? DEFAULT_CODE_SOURCE;
+  const rawCodeSource =
+    options.codeSource !== undefined
+      ? options.codeSource
+      : process.env.CODE_SOURCE || DEFAULT_CODE_SOURCE;
+  const codeSource = normalizeHttpUrl(rawCodeSource, "CODE_SOURCE");
   const idp1JwksUrl =
     options.idp1JwksUrl ??
     process.env.IDP1_JWKS_URL ??
@@ -121,6 +150,9 @@ function createApp(options = {}) {
     process.env.IDP2_JWKS_URL ??
     `${idp2Url}/.well-known/jwks.json`;
   const cookieSecure = options.cookieSecure ?? rpUrl.startsWith("https:");
+  const sessionCookieName = cookieSecure
+    ? "__Host-fedcm-rp.sid"
+    : "fedcm-rp.sid";
 
   // Remote JWK sets for ES256 ID token verification against each allowed IdP.
   const jwksByIssuer = new Map([
@@ -165,10 +197,47 @@ function createApp(options = {}) {
   app.set("views", viewsDir);
 
   app.use(securityHeaders({ idp1Url, idp2Url }));
-  app.use(express.json());
-  app.use(express.static(path.join(__dirname, "public")));
+
+  // Health check endpoints (mounted before proxy HTTPS redirect).
+  const healthHandler = (_req, res) => {
+    res.status(200).json({ status: "ok" });
+  };
+  app.get("/healthz", healthHandler);
+  app.get("/health", healthHandler);
+
+  // Enforce HTTPS when behind a reverse proxy.
+  app.use((req, res, next) => {
+    const forwardedProto = req.get("x-forwarded-proto");
+    if (
+      rpUrl.startsWith("https:") &&
+      forwardedProto &&
+      forwardedProto.split(",")[0].trim().toLowerCase() === "http"
+    ) {
+      const targetPath = req.originalUrl.startsWith("/") ? req.originalUrl : "/";
+      return res.redirect(301, `${rpUrl}${targetPath}`);
+    }
+    return next();
+  });
+
+  app.use(createCompression());
+  app.use(express.json({ limit: "64kb" }));
+  app.use(
+    express.static(path.join(__dirname, "public"), {
+      setHeaders: (res, filePath) => {
+        res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+        res.setHeader(
+          "Cache-Control",
+          "public, max-age=3600, stale-while-revalidate=86400"
+        );
+        if (/\.(?:css|html|js|json|svg)$/i.test(filePath)) {
+          res.vary("Accept-Encoding");
+        }
+      },
+    })
+  );
   app.use(
     session({
+      name: sessionCookieName,
       // DEMO ONLY: set SESSION_SECRET in production so sessions survive restarts.
       secret:
         options.sessionSecret ||
@@ -181,6 +250,7 @@ function createApp(options = {}) {
         httpOnly: true,
         secure: cookieSecure,
         sameSite: "lax",
+        path: "/",
         maxAge: SESSION_MAX_AGE_MS,
       },
     })
@@ -193,11 +263,20 @@ function createApp(options = {}) {
     code_source: codeSource,
   });
 
-  app.get("/healthz", (_req, res) => {
-    res.status(200).json({ status: "ok" });
-  });
+  const noStore = (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    return next();
+  };
 
-  app.post("/verify", csrfCheck, async (req, res) => {
+  const renderDemo = (res, view, locals) => {
+    res.setHeader("Cache-Control", "private, no-cache");
+    return res.render(view, {
+      ...baseLocals(),
+      ...locals,
+    });
+  };
+
+  app.post("/verify", noStore, csrfCheck, async (req, res) => {
     const { token: raw_token, multi_idp } = req.body || {};
 
     const storedNonce = req.session.nonce;
@@ -259,10 +338,7 @@ function createApp(options = {}) {
         requiredClaims: ["exp"],
       });
 
-      if (
-        typeof payload.nonce !== "string" ||
-        payload.nonce !== expectedNonce
-      ) {
+      if (!timingSafeStringEqual(payload.nonce, expectedNonce)) {
         return res.status(401).json({ error: "Invalid token nonce." });
       }
 
@@ -281,9 +357,6 @@ function createApp(options = {}) {
       // Regenerate session ID on authentication to prevent session fixation.
       await regenerateSession(req);
       req.session.user_id = user.user_id;
-      req.session.username = user.username;
-      req.session.name = user.name;
-      req.session.picture = user.picture;
 
       const responseBody = {
         user_id: user.user_id,
@@ -314,13 +387,36 @@ function createApp(options = {}) {
     }
   });
 
-  app.get("/signout", (req, res) => {
+  app.get("/signout", noStore, (req, res) => {
+    res.vary("Sec-Fetch-Dest");
+    res.vary("Sec-Fetch-Mode");
+    res.vary("Sec-Fetch-Site");
+
+    const fetchSite = req.header("sec-fetch-site");
+    const fetchMode = req.header("sec-fetch-mode");
+    // Enforce Fetch Metadata resource isolation. Note: browsers always pair
+    // Sec-Fetch-Site with Sec-Fetch-Mode, whereas Node's fetch/undici sends
+    // `sec-fetch-mode: cors` without Sec-Fetch-Site.
+    if (
+      (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") ||
+      (fetchSite && fetchMode && fetchMode !== "navigate") ||
+      (fetchMode && fetchMode !== "navigate" && fetchMode !== "cors")
+    ) {
+      if (
+        req.header("X-Requested-With") === "XMLHttpRequest" ||
+        !req.accepts("html")
+      ) {
+        return res.status(403).json({ error: "Cross-site signout rejected." });
+      }
+      return res.status(403).type("text/plain").send("Forbidden");
+    }
+
     const back = getSafeRedirectPath(req.query.back || req.query.redirect);
     req.session.destroy((err) => {
       if (err) {
         console.error("Failed to destroy session:", err);
       }
-      res.clearCookie("connect.sid", {
+      res.clearCookie(sessionCookieName, {
         httpOnly: true,
         secure: cookieSecure,
         sameSite: "lax",
@@ -330,11 +426,11 @@ function createApp(options = {}) {
     });
   });
 
-  app.get("/home", sessionCheck, (_req, res) => {
+  app.get("/home", noStore, sessionCheck, (_req, res) => {
     const user = res.locals.user;
     res.render("home.html", {
       ...baseLocals(),
-      title: "FedCM RP Demo - Home",
+      title: "Home | FedCM RP Demo",
       description: "Authenticated FedCM Relying Party home page",
       user_id: user.user_id,
       sub: user.sub,
@@ -347,206 +443,183 @@ function createApp(options = {}) {
   });
 
   app.get("/", (req, res) => {
-    res.render("index.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Passive Mode",
+    renderDemo(res, "index.html", {
+      title: "Passive Mode | FedCM RP Demo",
       description: "FedCM Relying Party demo in passive mode",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/menu", (_req, res) => {
-    res.render("menu.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Menu",
+    renderDemo(res, "menu.html", {
+      title: "Menu | FedCM RP Demo",
       header_title: "Menu",
       description: "All FedCM Relying Party feature demos",
     });
   });
 
   app.get("/active-mode", (req, res) => {
-    res.render("active-mode.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Active Mode",
+    renderDemo(res, "active-mode.html", {
+      title: "Active Mode | FedCM RP Demo",
       description: "FedCM Relying Party demo in active mode",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/multi-idp", (req, res) => {
-    res.render("multi-idp-passive.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Multiple Identity Providers (Passive)",
+    renderDemo(res, "multi-idp-passive.html", {
+      title: "Multiple Identity Providers (Passive) | FedCM RP Demo",
       description: "FedCM Relying Party demo with multiple IdPs in passive mode",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/multi-idp-active", (req, res) => {
-    res.render("multi-idp-active.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Multiple Identity Providers (Active)",
+    renderDemo(res, "multi-idp-active.html", {
+      title: "Multiple Identity Providers (Active) | FedCM RP Demo",
       description: "FedCM Relying Party demo with multiple IdPs in active mode",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/domain-hint", (req, res) => {
-    res.render("domain-hint.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Domain Hint (Active)",
+    renderDemo(res, "domain-hint.html", {
+      title: "Domain Hint (Active) | FedCM RP Demo",
       description: "FedCM Domain Hint demo in active mode",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/domain-hint-passive", (req, res) => {
-    res.render("domain-hint-passive.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Domain Hint (Passive)",
+    renderDemo(res, "domain-hint-passive.html", {
+      title: "Domain Hint (Passive) | FedCM RP Demo",
       description: "FedCM Domain Hint demo in passive mode",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/account-labels", (req, res) => {
-    res.render("account-labels.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Custom Account Labels",
+    renderDemo(res, "account-labels.html", {
+      title: "Custom Account Labels | FedCM RP Demo",
       description: "FedCM custom account labels and multiple config URLs demo",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/login-hint", (req, res) => {
-    res.render("login-hint.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Login Hint",
+    renderDemo(res, "login-hint.html", {
+      title: "Login Hint | FedCM RP Demo",
       description: "FedCM Login Hint demo",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/context", (req, res) => {
-    res.render("context.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - RP Context Strings",
+    renderDemo(res, "context.html", {
+      title: "RP Context Strings | FedCM RP Demo",
       description: "FedCM RP context strings demo",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/auto-reauthn", (req, res) => {
-    res.render("auto-reauthn.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Auto-Reauthentication & Mediation Modes",
+    renderDemo(res, "auto-reauthn.html", {
+      title: "Auto-Reauthentication & Mediation Modes | FedCM RP Demo",
       description: "FedCM Auto-Reauthentication and mediation modes demo",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/alternative-fields", (req, res) => {
-    res.render("alternative-fields.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Alternative Fields",
+    renderDemo(res, "alternative-fields.html", {
+      title: "Alternative Fields | FedCM RP Demo",
       description: "FedCM Alternative Fields demo",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/authorization", (req, res) => {
-    res.render("authorization.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Authorization (Continuation API)",
+    renderDemo(res, "authorization.html", {
+      title: "Authorization (Continuation API) | FedCM RP Demo",
       description: "FedCM Continuation API authorization demo",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/iframe", (_req, res) => {
-    res.render("iframe.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Cross-Origin Iframe",
+    renderDemo(res, "iframe.html", {
+      title: "Cross-Origin Iframe | FedCM RP Demo",
       description: "FedCM called from a cross-origin iframe",
     });
   });
 
   app.get("/storage-access", (req, res) => {
-    res.render("storage-access.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Storage Access API",
+    renderDemo(res, "storage-access.html", {
+      title: "Storage Access API | FedCM RP Demo",
       description: "FedCM integration with the Storage Access API",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/button", (req, res) => {
-    res.render("button.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Personalized Sign-In Button",
+    renderDemo(res, "button.html", {
+      title: "Personalized Sign-In Button | FedCM RP Demo",
       description: "FedCM personalized sign-in button using getUserInfo()",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/json-response", (req, res) => {
-    res.render("json-response.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - JSON Response in ID Assertion",
+    renderDemo(res, "json-response.html", {
+      title: "JSON Response in ID Assertion | FedCM RP Demo",
       description: "FedCM structured JSON ID assertion response demo",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/fedcm-from-autofill", (req, res) => {
-    res.render("fedcm-from-autofill.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Autofill",
+    renderDemo(res, "fedcm-from-autofill.html", {
+      title: "FedCM from Autofill | FedCM RP Demo",
       description: "FedCM conditional mediation from autofill demo",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/metrics", (req, res) => {
-    res.render("metrics.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Metrics Endpoint",
+    renderDemo(res, "metrics.html", {
+      title: "Metrics Endpoint | FedCM RP Demo",
       description: "FedCM Metrics Endpoint demo",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/error-api", (req, res) => {
-    res.render("error-api.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Error API",
+    renderDemo(res, "error-api.html", {
+      title: "Error API | FedCM RP Demo",
       description: "FedCM Error API and IdentityCredentialError.error demo",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/idp-links", (req, res) => {
-    res.render("idp-links.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - IdP Links",
+    renderDemo(res, "idp-links.html", {
+      title: "IdP Links | FedCM RP Demo",
       description: "FedCM IdP Links disclosure UI demo",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/idp-registration", (req, res) => {
-    res.render("idp-registration.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - IdP Registration API",
+    renderDemo(res, "idp-registration.html", {
+      title: "IdP Registration API | FedCM RP Demo",
       description: "FedCM IdP Registration API open federation demo",
       nonce: issueNonce(req),
     });
   });
 
   app.get("/lightweight", (req, res) => {
-    res.render("lightweight.html", {
-      ...baseLocals(),
-      title: "FedCM RP Demo - Lightweight FedCM (Accounts Push)",
+    renderDemo(res, "lightweight.html", {
+      title: "Lightweight FedCM (Accounts Push) | FedCM RP Demo",
       description: "FedCM Lightweight Mode accounts push demo",
       nonce: issueNonce(req),
     });
@@ -565,9 +638,21 @@ function createApp(options = {}) {
 
   // Express 5 error handler
   app.use((err, req, res, _next) => {
-    console.error("Unhandled request error:", err);
-    const status = err.status || err.statusCode || 500;
-    const message = status >= 500 ? "Internal server error." : err.message;
+    const rawStatus =
+      typeof err.status === "number"
+        ? err.status
+        : typeof err.statusCode === "number"
+          ? err.statusCode
+          : 500;
+    const status =
+      Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus <= 599
+        ? rawStatus
+        : 500;
+    if (status >= 500) {
+      console.error("Unhandled request error:", err);
+    }
+    const message =
+      status >= 500 ? "Internal server error." : err.message || "Request error.";
     if (
       req.header("X-Requested-With") === "XMLHttpRequest" ||
       !req.accepts("html")
@@ -583,11 +668,17 @@ function createApp(options = {}) {
 if (require.main === module) {
   const app = createApp();
   const port = Number(process.env.RP_PORT || process.env.PORT || 8080);
-  const server = app.listen(port, () => {
-    console.log(`FedCM RP demo listening on port ${server.address().port}`);
+  const host = process.env.HOST || "0.0.0.0";
+  const server = app.listen(port, host, () => {
+    console.log(
+      `FedCM RP demo listening on http://${host}:${server.address().port}`
+    );
   });
 
+  let shuttingDown = false;
   const shutdown = (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     console.log(`Received ${signal}, shutting down gracefully...`);
     server.close((err) => {
       if (err) {
@@ -596,6 +687,7 @@ if (require.main === module) {
       }
       process.exit(0);
     });
+    server.closeIdleConnections?.();
     setTimeout(() => process.exit(1), 10_000).unref();
   };
 

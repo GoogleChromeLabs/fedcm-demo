@@ -19,7 +19,7 @@
 
 "use strict";
 
-const crypto = require("crypto");
+const crypto = require("node:crypto");
 
 const ROLE_THEMES = Object.freeze({
   idp1: Object.freeze({
@@ -58,10 +58,11 @@ const ACCOUNT_STATUSES = Object.freeze([
 const ALLOWED_STATUSES = new Set(ACCOUNT_STATUSES.map((s) => s.value));
 
 const EXTRA_DEMO_ORIGINS = Object.freeze([
-  "http://localhost:8080",
   "https://project-sesame-426206.appspot.com",
   "https://identity-demos.dev",
 ]);
+
+const DEV_DEMO_ORIGINS = Object.freeze(["http://localhost:8080"]);
 
 function parseRequiredOrigin(env, key) {
   const raw = env[key];
@@ -124,7 +125,13 @@ function loadConfig(env = process.env) {
     throw new Error(`Invalid port value: "${rawPort}"`);
   }
 
-  const allowedOrigins = new Set([rpUrl, ...EXTRA_DEMO_ORIGINS]);
+  const isDevEnv = env.DEV_ENV === "true" || env.DEV_ENV === "1";
+
+  const allowedOrigins = new Set([
+    rpUrl,
+    ...EXTRA_DEMO_ORIGINS,
+    ...(isDevEnv ? DEV_DEMO_ORIGINS : []),
+  ]);
   if (role === "idp1") {
     // Allow IdP 2's embedded cross-origin iframe RP demo to request assertions from IdP 1.
     allowedOrigins.add(idp2Url);
@@ -133,10 +140,32 @@ function loadConfig(env = process.env) {
   let idp1JwksUrl = `${idp1Url}/.well-known/jwks.json`;
   if (env.IDP1_JWKS_URL && String(env.IDP1_JWKS_URL).trim() !== "") {
     try {
-      idp1JwksUrl = new URL(env.IDP1_JWKS_URL.trim()).toString();
+      const parsedJwks = new URL(String(env.IDP1_JWKS_URL).trim());
+      if (parsedJwks.protocol !== "http:" && parsedJwks.protocol !== "https:") {
+        throw new Error("IDP1_JWKS_URL must use http or https protocol.");
+      }
+      idp1JwksUrl = parsedJwks.toString();
     } catch (err) {
       throw new Error(
         `Invalid URL for IDP1_JWKS_URL: "${env.IDP1_JWKS_URL}" (${err.message})`
+      );
+    }
+  }
+
+  let codeSource = "https://github.com/GoogleChromeLabs/fedcm-demo";
+  if (env.CODE_SOURCE && String(env.CODE_SOURCE).trim() !== "") {
+    try {
+      const parsedCodeSource = new URL(String(env.CODE_SOURCE).trim());
+      if (
+        parsedCodeSource.protocol !== "https:" &&
+        parsedCodeSource.protocol !== "http:"
+      ) {
+        throw new Error("CODE_SOURCE must use http or https protocol.");
+      }
+      codeSource = parsedCodeSource.toString();
+    } catch (err) {
+      throw new Error(
+        `Invalid URL for CODE_SOURCE: "${env.CODE_SOURCE}" (${err.message})`
       );
     }
   }
@@ -148,7 +177,13 @@ function loadConfig(env = process.env) {
       ? String(env.SESSION_SECRET)
       : crypto.randomBytes(32).toString("hex");
 
-  const isDevEnv = env.DEV_ENV === "true" || env.DEV_ENV === "1";
+  const useSecureCookies = origin.startsWith("https:");
+  const sessionCookieName = useSecureCookies
+    ? "__Host-fedcm-idp.sid"
+    : "fedcm-idp.sid";
+  const iframeNonceCookieName = useSecureCookies
+    ? "__Host-fedcm-iframe-nonce"
+    : "fedcm-iframe-nonce";
 
   return Object.freeze({
     role,
@@ -159,9 +194,11 @@ function loadConfig(env = process.env) {
     idp1Url,
     idp2Url,
     idp1JwksUrl,
-    codeSource:
-      env.CODE_SOURCE || "https://github.com/GoogleChromeLabs/fedcm-demo",
+    codeSource,
     isDevEnv,
+    useSecureCookies,
+    sessionCookieName,
+    iframeNonceCookieName,
     theme: ROLE_THEMES[role],
     allowedOrigins,
     sessionSecret,

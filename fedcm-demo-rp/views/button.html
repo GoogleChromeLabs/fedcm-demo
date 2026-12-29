@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">FedCM RP Demo: Personalized Sign-In Button</h2>
+<h1 class="center">FedCM RP Demo: Personalized Sign-In Button</h1>
 <p id="unsupported" class="warning hidden">
   Your browser does not support FedCM.
 </p>
@@ -32,7 +32,7 @@
   ></iframe>
 </div>
 
-<div class="accordion">
+<section class="accordion" aria-label="Demo details">
   <details class="accordion-item" open>
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
@@ -53,10 +53,34 @@
     <summary class="accordion-header">How to implement</summary>
     <div class="accordion-content">
       <p class="instructions">
-        Embed the IdP's button iframe with <code>allow="identity-credentials-get"</code>, strictly validate <code>event.origin</code> in your <code>message</code> listener, and call active-mode <code>navigator.credentials.get()</code>:
+        1. On the RP, embed the IdP's button iframe with <code>allow="identity-credentials-get"</code>:
       </p>
-      <pre><code>window.addEventListener("message", async (event) => {
-  if (event.origin === "{{idp_origin}}" &amp;&amp; event.data === "sign-in") {
+      <pre tabindex="0"><code>&lt;iframe
+  class="button-iframe"
+  src="{{idp_origin}}/iframe"
+  allow="identity-credentials-get"
+  title="Personalized IdP sign-in button"
+&gt;&lt;/iframe&gt;</code></pre>
+      <p class="instructions">
+        2. Inside the IdP iframe, call <code>IdentityProvider.getUserInfo()</code> to render the returning user's profile and notify the RP when clicked:
+      </p>
+      <pre tabindex="0"><code>const accounts = await IdentityProvider.getUserInfo({
+  configURL: "{{idp_origin}}/fedcm.json",
+  clientId: "{{client_id}}",
+});
+// Render button with accounts[0], then on click:
+window.parent.postMessage("sign-in", "{{client_id}}");</code></pre>
+      <p class="instructions">
+        3. On the RP, verify both <code>event.source</code> and <code>event.origin</code> before invoking active-mode <code>navigator.credentials.get()</code>:
+      </p>
+      <pre tabindex="0"><code>const iframe = document.querySelector(".button-iframe");
+window.addEventListener("message", async (event) =&gt; {
+  if (
+    iframe?.contentWindow &amp;&amp;
+    event.source === iframe.contentWindow &amp;&amp;
+    event.origin === "{{idp_origin}}" &amp;&amp;
+    event.data === "sign-in"
+  ) {
     const credential = await navigator.credentials.get({
       identity: {
         mode: "active",
@@ -71,9 +95,9 @@
 });</code></pre>
     </div>
   </details>
-</div>
+</section>
 
-<script type="module">
+<script type="module" nonce="{{cspNonce}}">
   import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
   const idpOrigin = "{{idp_origin}}";
@@ -124,8 +148,15 @@
     }
   }
 
+  const iframe = $(".button-iframe");
+
   window.addEventListener("message", async (event) => {
-    if (event.origin === idpOrigin && event.data === "sign-in") {
+    if (
+      iframe?.contentWindow &&
+      event.source === iframe.contentWindow &&
+      event.origin === idpOrigin &&
+      event.data === "sign-in"
+    ) {
       await signIn();
     }
   });

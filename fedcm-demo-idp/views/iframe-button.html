@@ -20,31 +20,57 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="text-scale" content="scale" />
     <title>{{idpName}}</title>
     <link rel="icon" href="{{idpLogo}}" type="image/png" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="modulepreload" href="/client.js" />
     <meta name="rp-origin" content="{{rp_origin}}" />
-    <meta name="idp-origin" content="{{idp_origin}}" />
   </head>
   <body class="iframe-body">
-    <main id="container" class="iframe-content"></main>
+    <main id="container" class="iframe-content iframe-button-container"></main>
     <script type="module" nonce="{{cspNonce}}">
       import { getUserInfo } from "/client.js";
 
       const container = document.querySelector("#container");
       const rpOrigin = document.querySelector('meta[name="rp-origin"]').content;
-      const idpOrigin = document.querySelector('meta[name="idp-origin"]').content;
+
+      const isSafePictureUrl = (value) => {
+        if (typeof value !== "string" || !value) {
+          return false;
+        }
+        try {
+          const parsed = new URL(value);
+          if (parsed.protocol === "https:") {
+            return true;
+          }
+          if (
+            parsed.protocol === "http:" &&
+            (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+          ) {
+            return true;
+          }
+          return false;
+        } catch {
+          return false;
+        }
+      };
 
       const renderPersonalizedButton = (userInfo) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "signin-button";
 
-        if (userInfo.picture) {
+        if (isSafePictureUrl(userInfo.picture)) {
           const img = document.createElement("img");
           img.src = userInfo.picture;
           img.alt = "";
           img.className = "avatar";
+          img.width = 32;
+          img.height = 32;
+          img.decoding = "async";
+          img.referrerPolicy = "no-referrer";
           button.appendChild(img);
         }
 
@@ -73,12 +99,10 @@
         const button = document.createElement("button");
         button.type = "button";
         button.className = "btn btn-primary";
-        button.textContent = "Go to the IdP and Sign in";
+        button.textContent = "Sign in with IdP";
 
         button.addEventListener("click", () => {
-          const url = new URL(idpOrigin);
-          url.searchParams.set("back", `${rpOrigin}/button`);
-          window.parent.location.href = url.toString();
+          window.parent.postMessage("sign-in", rpOrigin);
         });
 
         container.replaceChildren(button);

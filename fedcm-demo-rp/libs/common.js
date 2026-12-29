@@ -16,6 +16,7 @@
  * NOTE: This is not an officially supported Google product
  */
 
+const crypto = require("node:crypto");
 const session = require("express-session");
 
 const DEFAULT_MAX_SESSIONS = 2000;
@@ -205,13 +206,30 @@ function csrfCheck(req, res, next) {
  * Middleware factory verifying that the request has an authenticated session.
  */
 function createSessionCheck(userStore) {
+  const rejectUnauthenticated = (req, res, errorMessage) => {
+    const fetchSite = req.header("Sec-Fetch-Site");
+    const fetchMode = req.header("Sec-Fetch-Mode");
+    const isBrowserSubresourceFetch = Boolean(
+      fetchSite && fetchMode && fetchMode !== "navigate"
+    );
+    if (
+      req.method === "GET" &&
+      req.accepts("html") &&
+      req.header("X-Requested-With") !== "XMLHttpRequest" &&
+      !isBrowserSubresourceFetch
+    ) {
+      return res.redirect(303, "/");
+    }
+    return res.status(401).json({ error: errorMessage });
+  };
+
   return (req, res, next) => {
     if (!req.session.user_id) {
-      return res.status(401).json({ error: "Not signed in." });
+      return rejectUnauthenticated(req, res, "Not signed in.");
     }
     const user = userStore.get(req.session.user_id);
     if (!user) {
-      return res.status(401).json({ error: "User not found." });
+      return rejectUnauthenticated(req, res, "User not found.");
     }
     res.locals.user = user;
     return next();
@@ -219,28 +237,42 @@ function createSessionCheck(userStore) {
 }
 
 /**
- * Security response headers middleware including strict CSP scoped to the
+ * Security response headers middleware including per-request nonce CSP,
+ * Trusted Types enforcement, and companion isolation headers scoped to the
  * configured IdP origins.
  */
 function securityHeaders({ idp1Url, idp2Url }) {
-  const csp = [
-    "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
-    "style-src 'self'",
-    "img-src 'self' https:",
-    `connect-src 'self' ${idp1Url} ${idp2Url}`,
-    `frame-src ${idp1Url} ${idp2Url}`,
-    "frame-ancestors 'none'",
-    "object-src 'none'",
-    "base-uri 'self'",
-  ].join("; ");
-
   return (_req, res, next) => {
+    const cspNonce = crypto.randomBytes(16).toString("base64url");
+    res.locals.cspNonce = cspNonce;
+
+    const csp = [
+      "default-src 'self'",
+      `script-src 'self' 'nonce-${cspNonce}'`,
+      "style-src 'self'",
+      "img-src 'self' https:",
+      `connect-src 'self' ${idp1Url} ${idp2Url}`,
+      `frame-src ${idp1Url} ${idp2Url}`,
+      "frame-ancestors 'none'",
+      "object-src 'none'",
+      "base-uri 'none'",
+      "form-action 'self'",
+      "require-trusted-types-for 'script'",
+      "trusted-types 'none'",
+    ].join("; ");
+
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader(
       "Strict-Transport-Security",
       "max-age=31536000; includeSubDomains"
+    );
+    res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+    res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
     );
     res.setHeader("Content-Security-Policy", csp);
     return next();

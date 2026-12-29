@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">FedCM RP Demo: Alternative Fields</h2>
+<h1 class="center">FedCM RP Demo: Alternative Fields</h1>
 <p id="unsupported" class="warning hidden">
   Your browser does not support FedCM.
 </p>
@@ -29,24 +29,24 @@
     <fieldset class="option-group">
       <legend>Requested Fields (<code>provider.fields</code>)</legend>
       <div class="option-list">
-        <label class="option-item">
-          <input type="checkbox" name="field" value="name" />
+        <label class="option-item" for="field-name">
+          <input id="field-name" type="checkbox" name="field" value="name" />
           <code>name</code>
         </label>
-        <label class="option-item">
-          <input type="checkbox" name="field" value="email" />
+        <label class="option-item" for="field-email">
+          <input id="field-email" type="checkbox" name="field" value="email" />
           <code>email</code>
         </label>
-        <label class="option-item">
-          <input type="checkbox" name="field" value="picture" />
+        <label class="option-item" for="field-picture">
+          <input id="field-picture" type="checkbox" name="field" value="picture" />
           <code>picture</code>
         </label>
-        <label class="option-item">
-          <input type="checkbox" name="field" value="username" checked />
+        <label class="option-item" for="field-username">
+          <input id="field-username" type="checkbox" name="field" value="username" checked />
           <code>username</code>
         </label>
-        <label class="option-item">
-          <input type="checkbox" name="field" value="tel" checked />
+        <label class="option-item" for="field-tel">
+          <input id="field-tel" type="checkbox" name="field" value="tel" checked />
           <code>tel</code>
         </label>
       </div>
@@ -62,7 +62,7 @@
   <button id="sign-in" type="button" class="btn btn-filled">Sign in with IdP</button>
 </div>
 
-<div class="accordion">
+<section class="accordion" aria-label="Demo details">
   <details class="accordion-item" open>
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
@@ -85,7 +85,7 @@
       <p class="instructions">
         Pass a <code>fields</code> array on the provider entry in <code>navigator.credentials.get()</code> (use <code>fields: []</code> to suppress disclosure text):
       </p>
-      <pre><code>const credential = await navigator.credentials.get({
+      <pre tabindex="0"><code>const credential = await navigator.credentials.get({
   identity: {
     mode: "active",
     providers: [{
@@ -98,9 +98,9 @@
 });</code></pre>
     </div>
   </details>
-</div>
+</section>
 
-<script type="module">
+<script type="module" nonce="{{cspNonce}}">
   import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
   const configURL = "{{idp_origin}}/fedcm.json";
@@ -138,12 +138,12 @@
         },
       });
       const user = await postJson("/verify", { token: credential.token });
+      const disclosureShown = user.fedcm_meta?.disclosure_shown_for ?? [];
       renderSignedIn($("#profile"), user, {
         payloadTitle: "Fields API disclosure metadata:",
         payloadData: {
           requested_fields: fields,
-          "fedcm_meta.disclosure_shown_for":
-            user.fedcm_meta?.disclosure_shown_for ?? [],
+          "fedcm_meta.disclosure_shown_for": disclosureShown,
         },
         onSignOut: () => signOutAndRedirect("You are signed out."),
         onDisconnect: async () => {
@@ -160,6 +160,20 @@
           }
         },
       });
+      if (fields.length > 0 && disclosureShown.length === 0) {
+        const note = document.createElement("div");
+        note.className = "status-note";
+        const p = document.createElement("p");
+        p.append(
+          "Chrome skipped disclosure text because this account was already approved for this RP. Click ",
+          Object.assign(document.createElement("strong"), {
+            textContent: "Disconnect",
+          }),
+          " above and sign in again to inspect first-time disclosure text for your selected fields."
+        );
+        note.appendChild(p);
+        $("#profile").appendChild(note);
+      }
       $("#login").classList.add("hidden");
     } catch (err) {
       console.error(err);

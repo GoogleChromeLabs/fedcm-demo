@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">FedCM RP Demo: Error API</h2>
+<h1 class="center">FedCM RP Demo: Error API</h1>
 <p id="unsupported" class="warning hidden">
   Your browser does not support FedCM.
 </p>
@@ -31,7 +31,7 @@
   <button id="sign-in" type="button" class="btn btn-filled">Sign in with IdP</button>
 </div>
 
-<div class="accordion">
+<section class="accordion" aria-label="Demo details">
   <details class="accordion-item" open>
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
@@ -57,7 +57,7 @@
       <p class="instructions">
         On the IdP, return an <code>error</code> object from <code>id_assertion_endpoint</code> with allowlisted FedCM CORS headers:
       </p>
-      <pre><code>{
+      <pre tabindex="0"><code>{
   "error": {
     "code": "access_denied",
     "url": "{{idp_origin}}/error.html?type=access_denied"
@@ -66,7 +66,7 @@
       <p class="instructions">
         On the RP, catch <code>IdentityCredentialError</code> and read <code>e.error</code> (falling back to string <code>e.code</code> only on older browsers before Chrome 143):
       </p>
-      <pre><code>try {
+      <pre tabindex="0"><code>try {
   const credential = await navigator.credentials.get({
     identity: {
       mode: "active",
@@ -85,9 +85,9 @@
 }</code></pre>
     </div>
   </details>
-</div>
+</section>
 
-<script type="module">
+<script type="module" nonce="{{cspNonce}}">
   import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
   const configURL = "{{idp_origin}}/fedcm.json";
@@ -125,7 +125,7 @@
   function renderErrorDetails(container, err) {
     container.replaceChildren();
 
-    const heading = document.createElement("h3");
+    const heading = document.createElement("h2");
     heading.className = "error-card-title";
     heading.textContent =
       err?.name === "IdentityCredentialError"

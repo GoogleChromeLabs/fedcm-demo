@@ -16,8 +16,8 @@
  * NOTE: This is not an officially supported Google product
  */
 
-const fs = require("fs");
-const path = require("path");
+const fs = require("node:fs");
+const path = require("node:path");
 const Handlebars = require("handlebars");
 
 /**

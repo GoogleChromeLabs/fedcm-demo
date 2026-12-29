@@ -35,11 +35,28 @@ export const toast = (text) => {
     return;
   }
   clearTimeout(snackbarTimer);
-  snackbar.textContent = String(text);
-  snackbar.classList.add("show");
+  const message = String(text);
+  if (typeof snackbar.showPopover === "function") {
+    if (!snackbar.matches(":popover-open")) {
+      snackbar.textContent = "";
+      snackbar.showPopover();
+    }
+    requestAnimationFrame(() => {
+      snackbar.textContent = message;
+    });
+  } else {
+    snackbar.textContent = message;
+    snackbar.classList.add("show");
+  }
   snackbarTimer = setTimeout(() => {
-    snackbar.classList.remove("show");
-  }, 3000);
+    if (typeof snackbar.hidePopover === "function") {
+      if (snackbar.matches(":popover-open")) {
+        snackbar.hidePopover();
+      }
+    } else {
+      snackbar.classList.remove("show");
+    }
+  }, 4000);
 };
 
 export const _fetch = async (path, payload = "") => {

@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 --}}
-<h2 class="center">FedCM RP Demo: Multiple Identity Providers (Passive)</h2>
+<h1 class="center">FedCM RP Demo: Multiple Identity Providers (Passive)</h1>
 <p id="unsupported" class="warning hidden">
   Your browser does not support FedCM.
 </p>
@@ -25,12 +25,12 @@
     Sign in on <a href="{{idp_origin}}" target="_blank" rel="noopener noreferrer">IdP 1</a> and/or <a href="{{idp2_origin}}" target="_blank" rel="noopener noreferrer">IdP 2</a> to see accounts from both providers in one chooser.
   </p>
   <div class="button-row">
-    <a id="idp" class="btn btn-filled" href="{{idp_origin}}">Go to IdP 1</a>
-    <a class="btn btn-outlined" href="{{idp2_origin}}">Go to IdP 2</a>
+    <a id="idp" class="btn btn-filled" href="{{idp_origin}}?back={{client_id}}/multi-idp">Go to IdP 1</a>
+    <a class="btn btn-outlined" href="{{idp2_origin}}?back={{client_id}}/multi-idp">Go to IdP 2</a>
   </div>
 </div>
 
-<div class="accordion">
+<section class="accordion" aria-label="Demo details">
   <details class="accordion-item" open>
     <summary class="accordion-header">What's this demo?</summary>
     <div class="accordion-content">
@@ -51,21 +51,33 @@
     <summary class="accordion-header">How to implement</summary>
     <div class="accordion-content">
       <p class="instructions">
-        Include multiple entries in the <code>identity.providers</code> array and pass <code>multi_idp: true</code> when verifying on the RP server:
+        Include multiple entries in the <code>identity.providers</code> array, pass <code>multi_idp: true</code> when verifying on the RP server, and disconnect against the verified token's issuer (<code>user.iss</code>):
       </p>
-      <pre><code>const credential = await navigator.credentials.get({
+      <pre tabindex="0"><code>const credential = await navigator.credentials.get({
   identity: {
     providers: [
       { configURL: "{{idp2_origin}}/fedcm.json", clientId: "{{client_id}}", params: { nonce: "{{nonce}}" } },
       { configURL: "{{idp_origin}}/fedcm.json", clientId: "{{client_id}}", params: { nonce: "{{nonce}}" } },
     ],
   },
+});
+
+const user = await postJson("/verify", {
+  token: credential.token,
+  multi_idp: true,
+});
+
+// Disconnect against whichever IdP issued the verified token:
+await IdentityCredential.disconnect({
+  configURL: `${user.iss}/fedcm.json`,
+  clientId: "{{client_id}}",
+  accountHint: user.sub,
 });</code></pre>
     </div>
   </details>
-</div>
+</section>
 
-<script type="module">
+<script type="module" nonce="{{cspNonce}}">
   import { $, toast, loading, postJson, renderSignedIn, signOutAndRedirect } from "/client.js";
 
   const clientId = "{{client_id}}";
@@ -112,7 +124,11 @@
       });
       $("#login").classList.add("hidden");
     } catch (err) {
-      console.error(err);
+      if (err?.name === "NetworkError" || err?.name === "AbortError") {
+        console.info("FedCM passive sign-in did not complete:", err.message);
+      } else {
+        console.error(err);
+      }
       toast(err.message);
     } finally {
       loading.stop();
