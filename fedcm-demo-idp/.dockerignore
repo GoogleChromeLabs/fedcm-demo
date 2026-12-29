@@ -3,6 +3,8 @@ node_modules
 .env.*
 *.log
 npm-debug.log*
+dist
+*.md
 .git
-README.md
-CONTRIBUTING.md
+Dockerfile
+.dockerignore

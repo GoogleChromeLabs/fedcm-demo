@@ -1,0 +1,57 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# NOTE: This is not an officially supported Google product
+
+name: Feature request
+description: Propose a new FedCM demo or enhancement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: feature-name
+    attributes:
+      label: FedCM feature or API
+      description: Which FedCM API capability, proposal, or improvement would you like demonstrated?
+      placeholder: e.g. Continuation API scopes, Lightweight FedCM, new mediation mode
+    validations:
+      required: true
+
+  - type: input
+    id: spec-link
+    attributes:
+      label: Spec, explainer, or documentation link
+      description: Link to the W3C FedID spec, GitHub explainer/issue, or Chrome developer documentation.
+      placeholder: https://github.com/w3c-fedid/FedCM/...
+
+  - type: input
+    id: browser-support
+    attributes:
+      label: Browser support / flag status
+      description: Which Chrome/browser milestone or chrome://flags entry supports this feature?
+      placeholder: e.g. Chrome 135+ behind chrome://flags/#fedcm-...
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Proposed demo behavior
+      description: Describe the RP view, IdP behavior, and what developers should learn from the demo.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context (optional)
+      description: Links to related issues, demos, or design notes.

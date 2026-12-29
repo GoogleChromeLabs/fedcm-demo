@@ -42,8 +42,10 @@ CODE_SOURCE=https://github.com/GoogleChromeLabs/fedcm-demo
 
 ## Running Locally
 
+From `fedcm-demo-idp/` (or run `npm run setup` from the repository root):
+
 ```bash
-npm install
+npm ci --ignore-scripts
 
 # Run as IdP 1 (default)
 npm start
@@ -52,14 +54,18 @@ npm start
 IDP_ROLE=idp2 npm start
 ```
 
-No build step is needed.
+No build step is needed. Run `npm run check` from the repository root to execute header checks, linters, and API tests.
+
+## Health Checks
+
+Both roles expose `GET /healthz`, returning `200 {"status":"ok","role":"idp1"|"idp2"}` for local checks and container loopback `HEALTHCHECK`s. On Cloud Run, Google Front End (GFE) reserves `/healthz` on external requests (returning `404`), so probe `/.well-known/web-identity` or `/.well-known/jwks.json` externally.
 
 ## Seeded Demo Accounts
 
 - `demo@example.com` (Elisa Beckett on IdP 1, Alex Rivera on IdP 2)
 - `hhjs@example.com` (Bob Bro on IdP 1)
 - `multiple-accounts` (returns the signed-in account plus `agektmr` and `john.doe`)
-- `demo@allowed-domain.example` (includes `domain_hints: ["allowed-domain.example"]`)
+- `demo@allowed-domain.example` (includes `domain_hints: ["allowed-domain.example"]`, matched by the RP `domainHint` option)
 
 ## License
 

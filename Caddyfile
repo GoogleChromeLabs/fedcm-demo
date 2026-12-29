@@ -13,7 +13,6 @@
 #    limitations under the License.
 #
 #  NOTE: This is not an officially supported Google product
-
 {
 	auto_https disable_redirects
 	skip_install_trust
@@ -21,7 +20,7 @@
 
 # Relying Party (RP) Demo
 fedcm-demo-rp.localhost:8443 {
-	reverse_proxy localhost:8080
+	reverse_proxy 127.0.0.1:{$RP_PORT:8080}
 	tls internal
 	log {
 		output stdout
@@ -31,7 +30,7 @@ fedcm-demo-rp.localhost:8443 {
 
 # Identity Provider 1 (IdP-1) Demo
 fedcm-demo-idp.localhost:8443 {
-	reverse_proxy localhost:8081
+	reverse_proxy 127.0.0.1:{$IDP1_PORT:8081}
 	tls internal
 	log {
 		output stdout
@@ -41,7 +40,7 @@ fedcm-demo-idp.localhost:8443 {
 
 # Identity Provider 2 (Another IdP) Demo
 fedcm-demo-idp-2.localhost:8443 {
-	reverse_proxy localhost:8082
+	reverse_proxy 127.0.0.1:{$IDP2_PORT:8082}
 	tls internal
 	log {
 		output stdout

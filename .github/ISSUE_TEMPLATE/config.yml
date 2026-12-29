@@ -1,0 +1,30 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# NOTE: This is not an officially supported Google product
+
+blank_issues_enabled: true
+contact_links:
+  - name: FedCM Developer Documentation
+    url: https://developer.chrome.com/docs/identity/fedcm/overview
+    about: Official Chrome for Developers guides for Relying Parties and Identity Providers.
+  - name: FedCM Specification & Proposals
+    url: https://github.com/w3c-fedid/FedCM
+    about: W3C Federated Identity Community Group specification and API discussions.
+  - name: Report a Chromium FedCM Bug
+    url: https://issues.chromium.org/issues/new
+    about: Report browser implementation bugs in Chromium rather than these reference demos.
+  - name: Report a Security Vulnerability
+    url: https://github.com/GoogleChromeLabs/fedcm-demo/blob/main/SECURITY.md
+    about: Instructions for privately reporting security issues in this repository.
