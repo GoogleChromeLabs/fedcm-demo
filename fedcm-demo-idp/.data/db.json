@@ -7,7 +7,7 @@
       "given_name": "Elisa",
       "family_name": "Beckett",
       "tel": "0123456789",
-      "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d",
+      "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d?s=160&d=identicon",
       "approved_clients": [
         "http://localhost:8080",
         "https://fedcm-demo-rp.localhost:8443",
@@ -29,7 +29,8 @@
       "email": "hhjs@example.com",
       "given_name": "Bob",
       "family_name": "Bro",
-      "picture": "https://www.gravatar.com/avatar/185365c554618aad5b4662d52d7df772",
+      "tel": "0123456789",
+      "picture": "https://www.gravatar.com/avatar/185365c554618aad5b4662d52d7df772?s=160&d=identicon",
       "approved_clients": [],
       "status": "signed_in",
       "login_hints": [
@@ -46,7 +47,7 @@
       "email": "agektmr@example.com",
       "given_name": "Eiji",
       "family_name": "Kitamura",
-      "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d",
+      "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d?s=160&d=identicon",
       "approved_clients": [],
       "status": "signed_in",
       "login_hints": [
@@ -63,7 +64,7 @@
       "email": "john.doe@example.com",
       "given_name": "John",
       "family_name": "Doe",
-      "picture": "https://www.gravatar.com/avatar/185365c554618aad5b4662d52d7df772",
+      "picture": "https://www.gravatar.com/avatar/185365c554618aad5b4662d52d7df772?s=160&d=identicon",
       "approved_clients": [],
       "status": "signed_in",
       "login_hints": [
@@ -81,7 +82,7 @@
       "email": "demo@allowed-domain.example",
       "given_name": "Domain",
       "family_name": "Demo",
-      "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d",
+      "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d?s=160&d=identicon",
       "approved_clients": [],
       "status": "signed_in",
       "domain_hints": [
@@ -97,7 +98,7 @@
       "given_name": "Alex",
       "family_name": "Rivera",
       "tel": "0123456789",
-      "picture": "https://www.gravatar.com/avatar/185365c554618aad5b4662d52d7df772",
+      "picture": "https://www.gravatar.com/avatar/185365c554618aad5b4662d52d7df772?s=160&d=identicon",
       "approved_clients": [
         "http://localhost:8080",
         "https://fedcm-demo-rp.localhost:8443",
@@ -119,7 +120,7 @@
       "email": "agektmr@example.com",
       "given_name": "Eiji",
       "family_name": "Kitamura",
-      "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d",
+      "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d?s=160&d=identicon",
       "approved_clients": [],
       "status": "signed_in",
       "login_hints": [
@@ -136,7 +137,7 @@
       "email": "john.doe@example.com",
       "given_name": "John",
       "family_name": "Doe",
-      "picture": "https://www.gravatar.com/avatar/185365c554618aad5b4662d52d7df772",
+      "picture": "https://www.gravatar.com/avatar/185365c554618aad5b4662d52d7df772?s=160&d=identicon",
       "approved_clients": [],
       "status": "signed_in",
       "login_hints": [
@@ -154,7 +155,7 @@
       "email": "demo@allowed-domain.example",
       "given_name": "Domain",
       "family_name": "Demo",
-      "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d",
+      "picture": "https://www.gravatar.com/avatar/7c4ff521986b4ff8d29440beec01972d?s=160&d=identicon",
       "approved_clients": [],
       "status": "signed_in",
       "domain_hints": [

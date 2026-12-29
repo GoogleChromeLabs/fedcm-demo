@@ -15,8 +15,8 @@
 
  NOTE: This is not an officially supported Google product
 -->
-<h2>The RP wants to access your data</h2>
-<form id="form" class="form-card">
+<h1>The RP wants to access your data</h1>
+<form id="form" class="form-card" data-tx="{{tx}}">
   {{#if client_id}}
   <p class="instructions">
     Requesting site: <code>{{client_id}}</code>
@@ -40,11 +40,9 @@
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const url = new URL(window.location.href);
-    const client_id = url.searchParams.get("client_id");
-    const nonce = url.searchParams.get("nonce");
+    const tx = form.dataset.tx;
     try {
-      const { token } = await _fetch("/auth/token", { client_id, nonce });
+      const { token } = await _fetch("/auth/token", { tx });
       if (window.IdentityProvider && typeof IdentityProvider.resolve === "function") {
         IdentityProvider.resolve(token);
       } else {

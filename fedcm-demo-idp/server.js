@@ -19,9 +19,9 @@
 
 "use strict";
 
-const crypto = require("crypto");
-const fs = require("fs");
-const path = require("path");
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
 const express = require("express");
 const session = require("express-session");
 
@@ -35,12 +35,16 @@ const { createKeyManager } = require("./libs/keys");
 const { MemorySessionStore } = require("./libs/session-store");
 const { createViewEngine } = require("./libs/views");
 const {
+  isValidPictureUrl,
   sameOriginCsrfCheck,
   createSessionMiddleware,
 } = require("./libs/common");
 const { createAuthRouter } = require("./libs/auth");
+const { createCompressionMiddleware } = require("./libs/compression");
 
-const IFRAME_NONCE_TTL_MS = 5 * 60 * 1000;
+const IFRAME_NONCE_TTL_MS = 10 * 60 * 1000;
+const IFRAME_NONCE_MAX_AGE_S = Math.floor(IFRAME_NONCE_TTL_MS / 1000);
+const MAX_IFRAME_NONCES = 5000;
 
 const ERROR_DETAILS = Object.freeze({
   invalid_request: {
@@ -94,18 +98,43 @@ const SCOPE_DESCRIPTIONS = Object.freeze({
   profile: "Read your basic profile information",
 });
 
-function buildCsp(cspNonce, frameAncestors, connectSrc = "'self'") {
+function buildCsp(
+  cspNonce,
+  frameAncestors,
+  { connectSrc = "'self'", isDevEnv = false } = {}
+) {
+  const imgSrc = isDevEnv
+    ? "img-src 'self' https: http://localhost:* http://127.0.0.1:*"
+    : "img-src 'self' https:";
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${cspNonce}'`,
     "style-src 'self'",
-    "img-src 'self' https: http://localhost:* http://127.0.0.1:* data:",
+    imgSrc,
     `connect-src ${connectSrc}`,
     "object-src 'none'",
-    "base-uri 'self'",
+    "base-uri 'none'",
     "form-action 'self'",
     `frame-ancestors ${frameAncestors}`,
+    "require-trusted-types-for 'script'",
+    "trusted-types 'none'",
   ].join("; ");
+}
+
+function getCookieValue(cookieHeader, name) {
+  if (typeof cookieHeader !== "string" || !cookieHeader) {
+    return null;
+  }
+  for (const part of cookieHeader.split(";")) {
+    const eqIdx = part.indexOf("=");
+    if (eqIdx <= 0) {
+      continue;
+    }
+    if (part.slice(0, eqIdx).trim() === name) {
+      return part.slice(eqIdx + 1).trim();
+    }
+  }
+  return null;
 }
 
 function createApp(env = process.env) {
@@ -113,7 +142,30 @@ function createApp(env = process.env) {
   const store = createUserStore(config.role);
   const keyManager = createKeyManager(config);
   const sessionStore = new MemorySessionStore();
-  const { sessionCheck } = createSessionMiddleware(store);
+  const { sessionCheck } = createSessionMiddleware(store, config);
+  const iframeNonces = new Map();
+
+  const issueIframeNonce = () => {
+    const now = Date.now();
+    if (iframeNonces.size >= MAX_IFRAME_NONCES) {
+      for (const [id, entry] of iframeNonces) {
+        if (entry.expiresAt <= now) {
+          iframeNonces.delete(id);
+        }
+      }
+      while (iframeNonces.size >= MAX_IFRAME_NONCES) {
+        const oldestId = iframeNonces.keys().next().value;
+        iframeNonces.delete(oldestId);
+      }
+    }
+    const nonceId = crypto.randomBytes(16).toString("base64url");
+    const value = crypto.randomBytes(16).toString("base64url");
+    iframeNonces.set(nonceId, {
+      value,
+      expiresAt: now + IFRAME_NONCE_TTL_MS,
+    });
+    return { nonceId, value };
+  };
 
   const viewsDir = path.join(__dirname, "views");
   const publicDir = path.join(__dirname, "public");
@@ -131,8 +183,8 @@ function createApp(env = process.env) {
   app.locals.config = config;
   app.locals.store = store;
 
-  // Health check endpoint (mounted before proxy HTTPS redirect).
-  app.get("/healthz", (req, res) => {
+  // Health check endpoints (mounted before proxy HTTPS redirect).
+  app.get(["/healthz", "/health"], (req, res) => {
     return res.status(200).json({ status: "ok", role: config.role });
   });
 
@@ -151,7 +203,17 @@ function createApp(env = process.env) {
       "Strict-Transport-Security",
       "max-age=31536000; includeSubDomains"
     );
-    res.setHeader("Content-Security-Policy", buildCsp(cspNonce, "'none'"));
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+    res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+    );
+    res.setHeader(
+      "Content-Security-Policy",
+      buildCsp(cspNonce, "'none'", { isDevEnv: config.isDevEnv })
+    );
     return next();
   });
 
@@ -168,29 +230,38 @@ function createApp(env = process.env) {
     return next();
   });
 
+  app.use(createCompressionMiddleware());
   app.use(express.json({ limit: "64kb" }));
   app.use(express.urlencoded({ extended: true, limit: "64kb" }));
 
   app.use(
     express.static(publicDir, {
+      cacheControl: false,
       setHeaders: (res) => {
         res.setHeader("Access-Control-Allow-Origin", "*");
         res.setHeader("Access-Control-Allow-Methods", "GET");
+        res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+        res.setHeader(
+          "Cache-Control",
+          "public, max-age=3600, stale-while-revalidate=86400"
+        );
       },
     })
   );
 
   app.use(
     session({
+      name: config.sessionCookieName,
       secret: config.sessionSecret,
       resave: false,
       saveUninitialized: false,
       proxy: true,
       store: sessionStore,
       cookie: {
+        path: "/",
         httpOnly: true,
-        secure: !config.isDevEnv,
-        sameSite: config.isDevEnv ? "lax" : "none",
+        secure: config.useSecureCookies,
+        sameSite: config.useSecureCookies ? "none" : "lax",
         maxAge: 24 * 60 * 60 * 1000,
       },
     })
@@ -212,10 +283,13 @@ function createApp(env = process.env) {
   app.get("/.well-known/jwks.json", (req, res) => {
     res.setHeader("Cache-Control", "public, max-age=3600");
     res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     return res.json(keyManager.getJwks());
   });
 
   app.get("/.well-known/web-identity", (req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     return res.json({
       provider_urls: [`${config.origin}/fedcm.json`],
       accounts_endpoint: "/auth/accounts",
@@ -227,6 +301,8 @@ function createApp(env = process.env) {
   });
 
   app.get("/fedcm.json", (req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     return res.json({
       accounts_endpoint: "/auth/accounts",
       client_metadata_endpoint: "/auth/metadata",
@@ -240,6 +316,8 @@ function createApp(env = process.env) {
   });
 
   app.get("/fedcm-developer.json", (req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     return res.json({
       accounts_endpoint: "/auth/accounts",
       client_metadata_endpoint: "/auth/metadata",
@@ -253,6 +331,8 @@ function createApp(env = process.env) {
   });
 
   app.get("/fedcm-personal.json", (req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     return res.json({
       accounts_endpoint: "/auth/accounts",
       client_metadata_endpoint: "/auth/metadata",
@@ -266,6 +346,8 @@ function createApp(env = process.env) {
   });
 
   app.get("/fedcm-json-response.json", (req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     return res.json({
       accounts_endpoint: "/auth/accounts",
       client_metadata_endpoint: "/auth/metadata",
@@ -278,6 +360,8 @@ function createApp(env = process.env) {
   });
 
   app.get("/fedcm-response-metric.json", (req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     return res.json({
       accounts_endpoint: "/auth/accounts",
       client_metadata_endpoint: "/auth/metadata",
@@ -290,25 +374,16 @@ function createApp(env = process.env) {
     });
   });
 
-  app.get("/client-metadata-static.json", (req, res) => {
-    return res.json({
-      terms_of_service_url: `${config.origin}/terms_of_service.html`,
-      brand_icon_url: `${config.rpUrl}/rp-logo.png`,
-      client_matches_top_frame_origin: true,
-      icons: [
-        {
-          url: `${config.rpUrl}/rp-logo.png`,
-          size: 40,
-        },
-      ],
-    });
-  });
-
   // --- Dynamic client scripts ---
 
   app.get("/fedcm.js", (req, res) => {
     res.setHeader("Content-Type", "application/javascript; charset=utf-8");
     res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    res.setHeader(
+      "Cache-Control",
+      "public, max-age=3600, stale-while-revalidate=86400"
+    );
     return res.render("fedcm.js.hbs", {
       layout: false,
       idp_origin: config.origin,
@@ -322,6 +397,11 @@ function createApp(env = process.env) {
   app.get("/client.js", (req, res) => {
     res.setHeader("Content-Type", "application/javascript; charset=utf-8");
     res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    res.setHeader(
+      "Cache-Control",
+      "public, max-age=3600, stale-while-revalidate=86400"
+    );
     return res.render("client.js.hbs", {
       layout: false,
       idp_origin: config.origin,
@@ -334,6 +414,7 @@ function createApp(env = process.env) {
   // --- Web UI pages ---
 
   app.get("/", (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     const back = sanitizeBackUrl(req.query.back, config);
 
     if (req.session.username && req.session["signed-in"]) {
@@ -344,7 +425,7 @@ function createApp(env = process.env) {
     }
 
     return res.render("index.html", {
-      backURL: back,
+      pageTitle: "Sign in",
     });
   });
 
@@ -352,19 +433,20 @@ function createApp(env = process.env) {
   // hint mismatches, session mismatches, and "Use another account" popups can
   // switch accounts even when an IdP session already exists.
   app.get("/login", (req, res) => {
-    const back = sanitizeBackUrl(req.query.back, config);
+    res.setHeader("Cache-Control", "no-store");
     const currentUsername =
       req.session.username && req.session["signed-in"]
         ? req.session.username
         : null;
 
     return res.render("index.html", {
-      backURL: back,
+      pageTitle: "Sign in",
       currentUsername,
     });
   });
 
   app.get("/reauth", (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     const username = req.session.username;
     if (!username) {
       return res.redirect(307, "/");
@@ -373,13 +455,15 @@ function createApp(env = process.env) {
     const back = sanitizeBackUrl(req.query.back, config);
 
     return res.render("reauth.html", {
+      pageTitle: "Enter Password",
       username,
-      backURL: back,
+      encodedBackURL: encodeURIComponent(back),
       statuses: buildStatusOptions("signed_in"),
     });
   });
 
   app.get("/home", sessionCheck, (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     const user = res.locals.user;
     const back = sanitizeBackUrl(req.query.back, config);
     const currentStatus = user.status || "signed_in";
@@ -387,6 +471,7 @@ function createApp(env = process.env) {
     const familyName = user.family_name || "User";
 
     return res.render("home.html", {
+      pageTitle: "Account Settings",
       username: req.session.username,
       account_id: user.id || "",
       account_name: `${givenName} ${familyName}`.trim(),
@@ -398,46 +483,78 @@ function createApp(env = process.env) {
       family_name: familyName,
       picture: user.picture || "",
       backURL: back,
+      encodedBackURL: encodeURIComponent(back),
       statuses: buildStatusOptions(currentStatus),
       demo_account: user.username === "demo@example.com",
     });
   });
 
   app.get("/authorization", sessionCheck, (req, res) => {
-    const rawScope = typeof req.query.scope === "string" ? req.query.scope : "";
-    const scopeKeys = rawScope
+    res.setHeader("Cache-Control", "no-store");
+    const tx = typeof req.query.tx === "string" ? req.query.tx.trim() : "";
+    const pending = req.session?.pendingContinuations;
+    const record =
+      tx &&
+      pending &&
+      typeof pending === "object" &&
+      Object.hasOwn(pending, tx)
+        ? pending[tx]
+        : null;
+
+    const isExpired =
+      !record ||
+      typeof record !== "object" ||
+      typeof record.expiresAt !== "number" ||
+      Date.now() > record.expiresAt;
+
+    if (
+      isExpired ||
+      typeof record.clientId !== "string" ||
+      !config.allowedOrigins.has(record.clientId) ||
+      typeof record.scope !== "string" ||
+      record.scope.trim().length === 0
+    ) {
+      if (tx && pending && Object.hasOwn(pending, tx)) {
+        delete pending[tx];
+      }
+      return res.status(400).render("error.html", {
+        pageTitle: "Authorization Expired",
+        errorType: "invalid_request",
+        errorTitle: "Authorization Request Invalid or Expired",
+        errorDescription:
+          "This authorization transaction is missing, expired, or has already been used.",
+        errorGuidance:
+          "Close this window and start the FedCM authorization flow again from the Relying Party.",
+        rpUrl: config.rpUrl,
+      });
+    }
+
+    const scopeKeys = record.scope
       .split(/[\s,]+/)
       .map((item) => item.trim())
       .filter(Boolean);
 
-    const scopes =
-      scopeKeys.length > 0
-        ? scopeKeys.map((key) => ({
-            key,
-            description:
-              SCOPE_DESCRIPTIONS[key.toLowerCase()] ||
-              `Access requested permission: ${key}`,
-          }))
-        : [
-            {
-              key: "drive",
-              description: SCOPE_DESCRIPTIONS.drive,
-            },
-            {
-              key: "calendar",
-              description: SCOPE_DESCRIPTIONS.calendar,
-            },
-          ];
+    const scopes = scopeKeys.map((key) => {
+      const lower = key.toLowerCase();
+      return {
+        key,
+        description: Object.hasOwn(SCOPE_DESCRIPTIONS, lower)
+          ? SCOPE_DESCRIPTIONS[lower]
+          : `Access requested permission: ${key}`,
+      };
+    });
 
     return res.render("authorization.html", {
+      pageTitle: "Authorize Access",
       scopes,
-      client_id:
-        typeof req.query.client_id === "string" ? req.query.client_id : "",
+      client_id: record.clientId,
+      tx,
     });
   });
 
   app.get("/error.html", (req, res) => {
-    const rawType = typeof req.query.type === "string" ? req.query.type.trim() : "";
+    const rawType =
+      typeof req.query.type === "string" ? req.query.type.trim() : "";
     const details = Object.hasOwn(ERROR_DETAILS, rawType)
       ? ERROR_DETAILS[rawType]
       : {
@@ -448,6 +565,7 @@ function createApp(env = process.env) {
         };
 
     return res.render("error.html", {
+      pageTitle: details.title,
       errorType: rawType || "unknown_error",
       errorTitle: details.title,
       errorDescription: details.description,
@@ -457,19 +575,25 @@ function createApp(env = process.env) {
   });
 
   app.get("/iframe", (req, res) => {
+    res.removeHeader("X-Frame-Options");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     const connectSrc =
       config.role === "idp2" ? `'self' ${config.idp1Url}` : "'self'";
     res.setHeader(
       "Content-Security-Policy",
-      buildCsp(res.locals.cspNonce, config.rpUrl, connectSrc)
+      buildCsp(res.locals.cspNonce, config.rpUrl, {
+        connectSrc,
+        isDevEnv: config.isDevEnv,
+      })
     );
 
     if (config.role === "idp2") {
-      const nonce = crypto.randomBytes(16).toString("base64url");
-      req.session.iframeNonce = {
-        value: nonce,
-        expiresAt: Date.now() + IFRAME_NONCE_TTL_MS,
-      };
+      res.setHeader("Cache-Control", "no-store");
+      const { nonceId, value: nonce } = issueIframeNonce();
+      const cookieHeader = config.useSecureCookies
+        ? `${config.iframeNonceCookieName}=${nonceId}; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=${IFRAME_NONCE_MAX_AGE_S}`
+        : `${config.iframeNonceCookieName}=${nonceId}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${IFRAME_NONCE_MAX_AGE_S}`;
+      res.append("Set-Cookie", cookieHeader);
       return res.render("iframe-rp.html", {
         layout: false,
         nonce,
@@ -487,9 +611,11 @@ function createApp(env = process.env) {
   });
 
   app.get("/iframe-storage-access", (req, res) => {
+    res.removeHeader("X-Frame-Options");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.setHeader(
       "Content-Security-Policy",
-      buildCsp(res.locals.cspNonce, config.rpUrl)
+      buildCsp(res.locals.cspNonce, config.rpUrl, { isDevEnv: config.isDevEnv })
     );
     return res.render("iframe-storage-access.html", {
       layout: false,
@@ -501,11 +627,16 @@ function createApp(env = process.env) {
   // Embedded cross-origin iframe RP token verification endpoint (IdP 2 only).
   if (config.role === "idp2") {
     app.post("/verify", sameOriginCsrfCheck, async (req, res) => {
+      res.setHeader("Cache-Control", "no-store");
       const rawToken = req.body?.token;
-      const storedNonce = req.session?.iframeNonce;
-      // Single-use nonce: clear immediately before verification.
-      if (req.session) {
-        delete req.session.iframeNonce;
+      const nonceId = getCookieValue(
+        req.headers.cookie,
+        config.iframeNonceCookieName
+      );
+      // Single-use nonce: synchronously look up and delete before awaiting verification.
+      const storedNonce = nonceId ? iframeNonces.get(nonceId) : null;
+      if (nonceId) {
+        iframeNonces.delete(nonceId);
       }
 
       if (
@@ -523,14 +654,18 @@ function createApp(env = process.env) {
           rawToken,
           storedNonce.value
         );
+        const rawPicture =
+          typeof payload.picture === "string" ? payload.picture : "";
+        const safePicture = isValidPictureUrl(rawPicture, config.isDevEnv)
+          ? rawPicture
+          : "";
         const user = store.getOrCreateIframeUser({
           user_id: String(payload.sub || ""),
           username: String(payload.email || ""),
           name: String(payload.name || ""),
-          picture: String(payload.picture || ""),
+          picture: safePicture,
         });
 
-        req.session.iframeUser = user;
         return res.status(200).json(user);
       } catch (err) {
         console.error("Iframe ID token verification failed:", err.message);
@@ -543,14 +678,6 @@ function createApp(env = process.env) {
 
   app.use("/auth", createAuthRouter({ config, store, keyManager }));
 
-  // Cross-site Clear-Site-Data helper restricted to RP_URL.
-  app.get("/clear-site-data", (req, res) => {
-    res.setHeader("Access-Control-Allow-Origin", config.rpUrl);
-    res.setHeader("Access-Control-Allow-Credentials", "true");
-    res.setHeader("Clear-Site-Data", '"*"');
-    return res.status(200).end();
-  });
-
   // --- 404 & Error handling ---
 
   app.use((req, res) => {
@@ -562,9 +689,11 @@ function createApp(env = process.env) {
       return res.status(404).json({ error: "Not found" });
     }
     return res.status(404).render("error.html", {
+      pageTitle: "Page Not Found",
       errorType: "not_found",
       errorTitle: "Page Not Found",
-      errorDescription: "The requested page does not exist on this Identity Provider.",
+      errorDescription:
+        "The requested page does not exist on this Identity Provider.",
     });
   });
 
@@ -586,9 +715,11 @@ function createApp(env = process.env) {
     ) {
       return res.status(status).json({ error: message });
     }
+    const errorTitle = status >= 500 ? "Server Error" : "Request Error";
     return res.status(status).render("error.html", {
+      pageTitle: errorTitle,
       errorType: "server_error",
-      errorTitle: status >= 500 ? "Server Error" : "Request Error",
+      errorTitle,
       errorDescription: message,
     });
   });
@@ -626,11 +757,17 @@ if (require.main === module) {
     );
   });
 
+  let shuttingDown = false;
   const shutdown = (signal) => {
+    if (shuttingDown) {
+      return;
+    }
+    shuttingDown = true;
     console.log(`Received ${signal}, shutting down gracefully...`);
     server.close(() => {
       process.exit(0);
     });
+    server.closeIdleConnections?.();
     setTimeout(() => {
       console.error("Forced shutdown after timeout.");
       process.exit(1);

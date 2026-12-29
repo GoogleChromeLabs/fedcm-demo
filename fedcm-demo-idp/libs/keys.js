@@ -19,7 +19,7 @@
 
 "use strict";
 
-const crypto = require("crypto");
+const crypto = require("node:crypto");
 const jose = require("jose");
 
 // DEMO ONLY: Deterministic ES256 (P-256) keypairs so stateless Cloud Run
@@ -127,18 +127,51 @@ function createKeyManager(config) {
     nonce,
     fedcmMeta,
     minimalClaims = false,
+    isAlreadyApproved = false,
   }) => {
     const privateKey = await privateKeyPromise;
     const fullName = `${user.given_name} ${user.family_name}`.trim();
-    const claims = minimalClaims
-      ? {}
-      : {
-          email: user.email || user.username,
-          name: fullName,
-          given_name: user.given_name,
-          family_name: user.family_name,
-          picture: user.picture,
-        };
+    const disclosedFields = Array.isArray(fedcmMeta?.disclosure_shown_for)
+      ? new Set(fedcmMeta.disclosure_shown_for)
+      : new Set();
+
+    let claims;
+    if (minimalClaims) {
+      claims = {};
+    } else if (!isAlreadyApproved && disclosedFields.size > 0) {
+      claims = {};
+      if (disclosedFields.has("name")) {
+        claims.name = fullName;
+        claims.given_name = user.given_name;
+        claims.family_name = user.family_name;
+      }
+      if (disclosedFields.has("email")) {
+        claims.email = user.email || user.username;
+      }
+      if (disclosedFields.has("picture")) {
+        claims.picture = user.picture;
+      }
+      if (disclosedFields.has("username") && user.username) {
+        claims.username = user.username;
+      }
+      if (disclosedFields.has("tel") && user.tel) {
+        claims.tel = user.tel;
+      }
+    } else {
+      claims = {
+        email: user.email || user.username,
+        name: fullName,
+        given_name: user.given_name,
+        family_name: user.family_name,
+        picture: user.picture,
+      };
+      if (disclosedFields.has("username") && user.username) {
+        claims.username = user.username;
+      }
+      if (disclosedFields.has("tel") && user.tel) {
+        claims.tel = user.tel;
+      }
+    }
 
     if (nonce !== undefined && nonce !== null && String(nonce).length > 0) {
       claims.nonce = String(nonce);

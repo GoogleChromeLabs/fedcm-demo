@@ -19,8 +19,8 @@
 
 "use strict";
 
-const fs = require("fs");
-const path = require("path");
+const fs = require("node:fs");
+const path = require("node:path");
 
 const MAX_NON_SEED_USERS = 1000;
 const MAX_IFRAME_USERS = 1000;
@@ -66,23 +66,6 @@ function createUserStore(role) {
     return undefined;
   };
 
-  const getUserById = (id) => {
-    if (typeof id !== "string") {
-      return undefined;
-    }
-    for (const user of seedUsers.values()) {
-      if (user.id === id) {
-        return clone(user);
-      }
-    }
-    for (const user of dynamicUsers.values()) {
-      if (user.id === id) {
-        return clone(user);
-      }
-    }
-    return undefined;
-  };
-
   const saveUser = (user) => {
     const plain = clone(user);
     if (seedUsers.has(plain.username)) {
@@ -116,7 +99,6 @@ function createUserStore(role) {
 
   return Object.freeze({
     getUser,
-    getUserById,
     saveUser,
     getOrCreateIframeUser,
   });

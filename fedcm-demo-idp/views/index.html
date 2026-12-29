@@ -15,7 +15,7 @@
 
  NOTE: This is not an officially supported Google product
 -->
-<h2>Sign-in</h2>
+<h1>Sign-in</h1>
 <form id="form" method="POST" action="/auth/username" class="form-card">
   {{#if currentUsername}}
   <p class="instructions">
@@ -31,10 +31,16 @@
       type="text"
       value="demo@example.com"
       autocomplete="username"
+      autocorrect="off"
+      autocapitalize="none"
+      spellcheck="false"
+      enterkeyhint="next"
+      maxlength="128"
+      aria-describedby="username-hint"
       required
     />
   </div>
-  <p class="instructions">
+  <p id="username-hint" class="instructions">
     Use any account ID to sign in. Use <code>multiple-accounts</code> to try the
     multiple accounts dialog, or <code>demo@allowed-domain.example</code> for
     domain hints.
@@ -44,7 +50,7 @@
   </div>
 </form>
 <script type="module" nonce="{{cspNonce}}">
-  import { _fetch, toast } from "/client.js";
+  import { _fetch, queryBack, toast } from "/client.js";
 
   const form = document.querySelector("#form");
   form.addEventListener("submit", async (e) => {
@@ -52,10 +58,9 @@
     const username = form.elements.username.value.trim();
     try {
       await _fetch(form.action, { username });
-      const urlParams = new URLSearchParams(window.location.search);
-      const backParam = urlParams.get("back");
+      const backParam = queryBack();
       const target = new URL("/reauth", window.location.origin);
-      if (backParam && backParam !== "null" && backParam !== "undefined") {
+      if (backParam) {
         target.searchParams.set("back", backParam);
       }
       window.location.href = target.toString();

@@ -21,7 +21,7 @@ const DEFAULT_IDP_ORIGIN = "{{idp_origin}}";
 const IDP1_ORIGIN = "{{idp1_origin}}";
 const IDP2_ORIGIN = "{{idp2_origin}}";
 const DEFAULT_CLIENT_ID = "{{rp_origin}}";
-const DEFAULT_MULTI_IDP = {{#if is_idp2}}true{{else}}false{{/if}};
+const DEFAULT_MULTI_IDP = "{{#if is_idp2}}true{{/if}}" === "true";
 
 export class IdentityProvider {
   constructor(options = {}) {
@@ -115,7 +115,7 @@ export class IdentityProvider {
   }
 
   setIframe(domId, callback) {
-    const dom = document.querySelector(`#${domId}`);
+    const dom = document.getElementById(domId);
     if (!dom) {
       throw new Error("Specified DOM ID does not exist.");
     }
@@ -126,7 +126,11 @@ export class IdentityProvider {
     dom.appendChild(iframe);
 
     window.addEventListener("message", async (e) => {
-      if (e.origin === this.origin && e.data === "sign-in") {
+      if (
+        e.source === iframe.contentWindow &&
+        e.origin === this.origin &&
+        e.data === "sign-in"
+      ) {
         await callback();
       }
     });
