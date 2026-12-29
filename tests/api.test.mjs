@@ -2248,43 +2248,45 @@ describe("FedCM Demo API & Security Integration Tests", () => {
     const cookie = await signInIdp(idp1Url, "hhjs@example.com");
     const accountId = await getIdpAccountId(idp1Url, cookie);
 
-    const tokenRes = await mintIdToken(idp1Url, {
-      cookie,
-      origin: rpUrl,
-      clientId: rpUrl,
-      accountId,
-      nonce: crypto.randomBytes(16).toString("hex"),
-      disclosureTextShown: "true",
-      disclosureShownFor: "username,tel",
-    });
-    assert.equal(tokenRes.status, 200);
-    const { token } = await tokenRes.json();
-    const payload = decodeJwtPart(token.split(".")[1]);
-    assert.equal(payload.sub, accountId);
-    assert.equal(payload.username, "hhjs@example.com");
-    assert.equal(payload.tel, "0123456789");
-    assert.equal(payload.email, undefined);
-    assert.equal(payload.name, undefined);
-    assert.equal(payload.picture, undefined);
-    assert.deepEqual(payload.fedcm_meta.disclosure_shown_for, [
-      "username",
-      "tel",
-    ]);
-
-    // Clean up hhjs@example.com approval so seed state remains clean.
-    await fetch(`${idp1Url}/auth/disconnect`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "Sec-Fetch-Dest": "webidentity",
-        Origin: rpUrl,
-        Cookie: cookie,
-      },
-      body: new URLSearchParams({
-        client_id: rpUrl,
-        account_hint: accountId,
-      }).toString(),
-    });
+    try {
+      const tokenRes = await mintIdToken(idp1Url, {
+        cookie,
+        origin: rpUrl,
+        clientId: rpUrl,
+        accountId,
+        nonce: crypto.randomBytes(16).toString("hex"),
+        disclosureTextShown: "true",
+        disclosureShownFor: "username,tel",
+      });
+      assert.equal(tokenRes.status, 200);
+      const { token } = await tokenRes.json();
+      const payload = decodeJwtPart(token.split(".")[1]);
+      assert.equal(payload.sub, accountId);
+      assert.equal(payload.username, "hhjs@example.com");
+      assert.equal(payload.tel, "0123456789");
+      assert.equal(payload.email, undefined);
+      assert.equal(payload.name, undefined);
+      assert.equal(payload.picture, undefined);
+      assert.deepEqual(payload.fedcm_meta.disclosure_shown_for, [
+        "username",
+        "tel",
+      ]);
+    } finally {
+      // Clean up hhjs@example.com approval even on failure so seed state remains clean.
+      await fetch(`${idp1Url}/auth/disconnect`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Sec-Fetch-Dest": "webidentity",
+          Origin: rpUrl,
+          Cookie: cookie,
+        },
+        body: new URLSearchParams({
+          client_id: rpUrl,
+          account_hint: accountId,
+        }).toString(),
+      });
+    }
   });
 
   it("serves styled HTML5 RP /privacy_policy.html and /terms_of_service.html with <!DOCTYPE html> and <h1>", async () => {
@@ -2361,6 +2363,39 @@ describe("FedCM Demo API & Security Integration Tests", () => {
       await validatePage(`RP ${route}`, `${rpUrl}${route}`, { route });
     }
 
+    // Authenticated RP /home template.
+    const rpHomeJar = new Map();
+    const rpIndexRes = await fetch(`${rpUrl}/`);
+    assert.equal(rpIndexRes.status, 200);
+    updateCookieJar(rpHomeJar, rpIndexRes);
+    const rpHomeNonce = extractMetaNonce(await rpIndexRes.text());
+    assert.ok(rpHomeNonce);
+    const rpHomeIdpCookie = await signInIdp(idp1Url, "demo@example.com");
+    const rpHomeAccountId = await getIdpAccountId(idp1Url, rpHomeIdpCookie);
+    const rpHomeTokenRes = await mintIdToken(idp1Url, {
+      cookie: rpHomeIdpCookie,
+      origin: rpUrl,
+      clientId: rpUrl,
+      accountId: rpHomeAccountId,
+      nonce: rpHomeNonce,
+    });
+    assert.equal(rpHomeTokenRes.status, 200);
+    const { token: rpHomeToken } = await rpHomeTokenRes.json();
+    const rpVerifyRes = await fetch(`${rpUrl}/verify`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Requested-With": "XMLHttpRequest",
+        Cookie: formatCookieHeader(rpHomeJar),
+      },
+      body: JSON.stringify({ token: rpHomeToken }),
+    });
+    assert.equal(rpVerifyRes.status, 200);
+    updateCookieJar(rpHomeJar, rpVerifyRes);
+    await validatePage("RP /home", `${rpUrl}/home`, {
+      headers: { Cookie: formatCookieHeader(rpHomeJar) },
+    });
+
     for (const [label, baseUrl] of [
       ["IDP1", idp1Url],
       ["IDP2", idp2Url],
@@ -2388,6 +2423,24 @@ describe("FedCM Demo API & Security Integration Tests", () => {
       await validatePage(`${label} /home`, `${baseUrl}/home`, {
         headers: { Cookie: signedInCookie },
       });
+
+      // /authorization?tx=... requires a pending continuation transaction.
+      const authAccountId = await getIdpAccountId(baseUrl, signedInCookie);
+      const authContinueRes = await mintIdToken(baseUrl, {
+        cookie: signedInCookie,
+        origin: rpUrl,
+        clientId: rpUrl,
+        accountId: authAccountId,
+        nonce: crypto.randomBytes(16).toString("hex"),
+        scope: "drive",
+      });
+      assert.equal(authContinueRes.status, 200);
+      const { continue_on: continueOn } = await authContinueRes.json();
+      assert.match(continueOn || "", /^\/authorization\?tx=/);
+      await validatePage(`${label} /authorization`, `${baseUrl}${continueOn}`, {
+        headers: { Cookie: signedInCookie },
+      });
+
       await validatePage(
         `${label} /error.html?type=access_denied`,
         `${baseUrl}/error.html?type=access_denied`,

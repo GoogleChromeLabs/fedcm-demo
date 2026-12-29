@@ -55,7 +55,7 @@ jobs:
       - name: Audit Production Service Dependencies
         run: npm run audit:deps
 
-  docker-and-workflow-lint:
+  docker-and-shell-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -72,8 +72,8 @@ jobs:
 
       - name: Lint Dockerfiles with Hadolint
         run: |
-          docker run --rm -i hadolint/hadolint:v2.12.0-alpine < fedcm-demo-rp/Dockerfile
-          docker run --rm -i hadolint/hadolint:v2.12.0-alpine < fedcm-demo-idp/Dockerfile
+          docker run --rm -i hadolint/hadolint:v2.18.0-alpine@sha256:5c874aeac6e98d5b796a2b77e79252f78cad4fbc4ade7a2a1cb4244f2291e6eb < fedcm-demo-rp/Dockerfile
+          docker run --rm -i hadolint/hadolint:v2.18.0-alpine@sha256:5c874aeac6e98d5b796a2b77e79252f78cad4fbc4ade7a2a1cb4244f2291e6eb < fedcm-demo-idp/Dockerfile
 
       - name: Build RP and IdP Docker Images
         run: |
@@ -152,7 +152,16 @@ jobs:
             cat caddy.log || true
             exit 1
           fi
+          set +e
           xvfb-run -a --server-args="-screen 0 1280x800x24" npm run test:e2e
+          E2E_STATUS=$?
+          set -e
+          if [ "${E2E_STATUS}" -ne 0 ]; then
+            echo "::group::Server and Caddy logs (tail -n 200)"
+            tail -n 200 /tmp/fedcm-stack.log caddy.log || true
+            echo "::endgroup::"
+            exit "${E2E_STATUS}"
+          fi
 
       - name: Upload Playwright Report on Failure
         if: failure()

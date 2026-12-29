@@ -83,15 +83,19 @@ Both services expose `GET /healthz` (`200 {"status":"ok"}`, with IdP also return
 
 ## Setup, Linting, and Testing
 
-| Command                | Description                                                                                                                                  |
-| :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run setup`        | Install `fedcm-demo-rp` and `fedcm-demo-idp` dependencies with `npm ci --ignore-scripts`.                                                    |
-| `npm run check`        | Run all non-browser quality gates (`lint:headers`, `lint:files`, `lint`, and `test:api`).                                                    |
-| `npm run lint`         | Run ESLint across `fedcm-demo-rp`, `fedcm-demo-idp`, `lint-scripts`, and `tests`.                                                            |
-| `npm run lint:headers` | Verify Apache 2.0 license and disclaimer headers on tracked files.                                                                           |
-| `npm run lint:files`   | Verify required documentation files (`README.md`, `LICENSE`) across root and services.                                                       |
-| `npm run test:api`     | Run fast `node:test` API and security integration tests against ephemeral local RP, IdP 1, and IdP 2 instances (no Caddy or browser needed). |
-| `npm run test:e2e`     | Run the Playwright Chromium FedCM end-to-end test suite against the local HTTPS environment.                                                 |
+| Command                | Description                                                                                                                                                    |
+| :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run setup`        | Install `fedcm-demo-rp` and `fedcm-demo-idp` dependencies with `npm ci --ignore-scripts`.                                                                      |
+| `npm run check`        | Run all non-browser quality gates (`lint:headers`, `lint:files`, `format:check`, `lint`, `lint:css`, and `test:api`).                                          |
+| `npm run format`       | Format repository files in place with Prettier.                                                                                                                |
+| `npm run format:check` | Verify code formatting across the repository with Prettier without modifying files.                                                                            |
+| `npm run lint`         | Run ESLint (including security, DOM XSS, `.js.hbs`, and inline HTML `<script>` checks) across `fedcm-demo-rp`, `fedcm-demo-idp`, `lint-scripts`, and `tests`.  |
+| `npm run lint:css`     | Run Stylelint across `fedcm-demo-rp` and `fedcm-demo-idp` stylesheets.                                                                                         |
+| `npm run lint:headers` | Verify Apache 2.0 license and disclaimer headers on tracked files.                                                                                             |
+| `npm run lint:files`   | Verify required documentation files (`README.md`, `LICENSE`) across root and services.                                                                         |
+| `npm run audit:deps`   | Audit production dependencies in `fedcm-demo-rp` and `fedcm-demo-idp` at moderate severity or higher.                                                          |
+| `npm run test:api`     | Run fast `node:test` API, security, and `html-validate` integration tests against ephemeral local RP, IdP 1, and IdP 2 instances (no Caddy or browser needed). |
+| `npm run test:e2e`     | Run the Playwright Chromium FedCM end-to-end test suite against the local HTTPS environment.                                                                   |
 
 ## FedCM Feature Demos
 

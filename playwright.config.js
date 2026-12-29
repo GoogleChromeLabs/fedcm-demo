@@ -46,7 +46,9 @@ export default defineConfig({
     headless: false,
     ignoreHTTPSErrors: true,
     launchOptions: {
-      args: process.env.CI ? ["--disable-dev-shm-usage"] : [],
+      args: process.env.CI
+        ? ["--disable-dev-shm-usage", "--ignore-certificate-errors"]
+        : ["--ignore-certificate-errors"],
     },
   },
 

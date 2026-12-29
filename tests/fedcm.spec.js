@@ -872,7 +872,7 @@ test.describe("FedCM E2E Suite", () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test("18. Alternative Fields (/alternative-fields) shows returning-user Disconnect prompt, discloses username+tel after Disconnect, and supports fields: []", async ({
+  test("18. Alternative Fields (/alternative-fields) verifies username+tel disclosure, returning-user Disconnect prompt, and fields: [] idempotently", async ({
     page,
   }) => {
     await signInIdp(page, { idpUrl: IDP1_URL, username: "demo@example.com" });
@@ -884,24 +884,22 @@ test.describe("FedCM E2E Suite", () => {
         page.getByRole("heading", { name: /Alternative Fields/i }),
       ).toBeVisible();
 
-      // First sign-in with pre-approved demo@example.com skips disclosure text
-      // and surfaces the returning-user .status-note prompting Disconnect.
+      // (a) Sign in and disconnect first so starting approval state is always
+      // deterministic regardless of prior runs or CI retries.
+      await page.locator('[data-preset="username,tel"]').click();
       await page.locator("#sign-in").click();
-      const returningDialog = await fedcm.waitForDialog({
+      const initialDialog = await fedcm.waitForDialog({
         dialogType: "AccountChooser",
       });
-      await fedcm.selectAccount(returningDialog.dialogId, 0);
+      await fedcm.selectAccount(initialDialog.dialogId, 0);
       await expect(page.getByText("You are signed in!")).toBeVisible();
 
-      const statusNote = page.locator("#profile .status-note");
-      await expect(statusNote).toBeVisible();
-      await expect(statusNote).toContainText("Disconnect");
-
-      // Disconnect so the next sign-in triggers first-time disclosure for username + tel.
       await page.getByRole("button", { name: "Disconnect" }).click();
       await expect(page).toHaveURL(`${RP_URL}/alternative-fields`);
       await expect(page.locator("#sign-in")).toBeVisible();
 
+      // (b) First-time sign-in with username + tel verifies disclosure_shown_for
+      // and approves RP_URL on demo@example.com.
       await page.locator('[data-preset="username,tel"]').click();
       await page.locator("#sign-in").click();
       const disclosedDialog = await fedcm.waitForDialog({
@@ -917,7 +915,29 @@ test.describe("FedCM E2E Suite", () => {
         expect.arrayContaining(["username", "tel"]),
       );
 
-      // Disconnect again and request fields: [] to suppress disclosure text.
+      // (c) Reload without disconnecting and sign in again to verify the
+      // returning-user .status-note Disconnect prompt and empty disclosure_shown_for.
+      await page.goto(`${RP_URL}/alternative-fields`);
+      await expect(page.locator("#sign-in")).toBeVisible();
+
+      await page.locator('[data-preset="username,tel"]').click();
+      await page.locator("#sign-in").click();
+      const returningDialog = await fedcm.waitForDialog({
+        dialogType: "AccountChooser",
+      });
+      await fedcm.selectAccount(returningDialog.dialogId, 0);
+      await expect(page.getByText("You are signed in!")).toBeVisible();
+
+      const statusNote = page.locator("#profile .status-note");
+      await expect(statusNote).toBeVisible();
+      await expect(statusNote).toContainText("Disconnect");
+
+      const returningPayload = JSON.parse(
+        await page.locator("#profile pre code").textContent(),
+      );
+      expect(returningPayload["fedcm_meta.disclosure_shown_for"]).toEqual([]);
+
+      // (d) Disconnect again and request fields: [] to suppress disclosure text.
       await page.getByRole("button", { name: "Disconnect" }).click();
       await expect(page).toHaveURL(`${RP_URL}/alternative-fields`);
       await expect(page.locator("#sign-in")).toBeVisible();
@@ -935,7 +955,21 @@ test.describe("FedCM E2E Suite", () => {
       );
       expect(emptyFieldsPayload["fedcm_meta.disclosure_shown_for"]).toEqual([]);
     } finally {
-      await fedcm.dispose();
+      // Restore demo@example.com approval for RP_URL so subsequent tests and
+      // repeated runs start with clean seed-equivalent state.
+      try {
+        await page.goto(`${RP_URL}/active-mode`);
+        await page.locator("#sign-in").click();
+        const restoreDialog = await fedcm.waitForDialog({
+          dialogType: "AccountChooser",
+        });
+        await fedcm.selectAccount(restoreDialog.dialogId, 0);
+        await expect(page.getByText("You are signed in!")).toBeVisible();
+      } catch {
+        // Best-effort cleanup if the browser context already closed on failure.
+      } finally {
+        await fedcm.dispose();
+      }
     }
   });
 
